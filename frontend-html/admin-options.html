@@ -131,6 +131,26 @@
 .rc-table tr:hover td{background:var(--n50)}
 .rc-table .mono{font-family:ui-monospace,Menlo,monospace;font-size:12px}
 
+/* 分页（右下角，观感与「硬件台账」.pager 一致：左侧总数/区间，右侧每页条数 + 页码） */
+.rc-pager{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin:2px 0 14px;padding:0}
+.rc-pg-info{font-size:12px;color:var(--n500);white-space:nowrap}
+.rc-pg-info b{color:var(--n900);font-weight:650;font-variant-numeric:tabular-nums}
+.rc-pg-right{margin-left:auto;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.rc-pg-size{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;font-size:12px;color:var(--n500)}
+.rc-pg-size select{padding:3px 6px;border-radius:6px;border:1px solid var(--n300);background:#fff;
+  color:var(--n900);font-size:12px;font-family:inherit;cursor:pointer;outline:none}
+.rc-pg-size select:hover{border-color:var(--navy-700)}
+.rc-pg-btns{display:inline-flex;align-items:center;gap:4px}
+.rc-pg-btn{min-width:28px;height:28px;padding:0 7px;border-radius:6px;border:1px solid var(--n300);background:#fff;
+  color:var(--n500);font-size:12px;font-weight:600;font-family:inherit;font-variant-numeric:tabular-nums;
+  cursor:pointer;display:inline-flex;align-items:center;justify-content:center;
+  transition:border-color .15s,color .15s,background .15s}
+.rc-pg-btn:hover:not(:disabled):not(.on){border-color:var(--navy-700);color:var(--navy-700)}
+.rc-pg-btn.on{background:var(--navy-800);border-color:var(--navy-800);color:#fff}
+.rc-pg-btn:disabled{opacity:.4;cursor:not-allowed}
+.rc-pg-gap{padding:0 2px;color:var(--n400);font-size:12px;user-select:none}
+@media (max-width:767px){.rc-pg-right{margin-left:0;width:100%;justify-content:space-between}}
+
 /* 机房管理卡片 */
 .rc-room-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
 .rc-room{background:var(--n50);border:1px solid var(--n200);border-radius:12px;overflow:hidden;transition:all .2s}
@@ -1064,12 +1084,73 @@ function renderResStats(){
   ]);
   animateStats(s);
 }
+/* ============ 资源台账：分页（右下角，与「硬件台账」同款；默认每页 10 条） ============ */
+var RES_PAGE_SIZES=[10,20,30,50,100];
+var RES_PAGE_SIZE=(function(){
+  try{var v=parseInt(localStorage.getItem('resPageSize')||'10',10);return RES_PAGE_SIZES.indexOf(v)>=0?v:10}catch(_){return 10}
+})();
+var RES_PAGE=1,_RES_SIG='';
+function resPageCount(n){return Math.max(1,Math.ceil(n/RES_PAGE_SIZE))}
+/* 页码序列：≤7 页全列；否则「首段 1–5 / 尾段 last-4–last / 当前±2」+ 省略号 */
+function resPageSeq(cur,total){
+  var out=[],i;
+  if(total<=7){for(i=1;i<=total;i++)out.push(i);return out}
+  var s,e;
+  if(cur<=4){s=1;e=5}
+  else if(cur>=total-3){s=total-4;e=total}
+  else{s=cur-2;e=cur+2}
+  for(i=s;i<=e;i++)out.push(i);
+  if(s>1){out.unshift('…');out.unshift(1)}
+  if(e<total){out.push('…');out.push(total)}
+  return out;
+}
+function resPagerHtml(total){
+  if(!total)return '';
+  var tp=resPageCount(total);
+  if(RES_PAGE>tp)RES_PAGE=tp;
+  if(RES_PAGE<1)RES_PAGE=1;
+  var from=(RES_PAGE-1)*RES_PAGE_SIZE+1,to=Math.min(total,RES_PAGE*RES_PAGE_SIZE);
+  var h='<div class="rc-pg-info">共 <b>'+total+'</b> 条 · 当前 <b>'+from+'–'+to+'</b></div>'
+    +'<div class="rc-pg-right">'
+    +'<label class="rc-pg-size">每页 <select id="rcPgSize">'
+    +RES_PAGE_SIZES.map(function(v){return'<option value="'+v+'"'+(v===RES_PAGE_SIZE?' selected':'')+'>'+v+'</option>'}).join('')
+    +'</select> 条</label><div class="rc-pg-btns">'
+    +'<button class="rc-pg-btn" data-rcp="'+(RES_PAGE-1)+'"'+(RES_PAGE<=1?' disabled':'')+' title="上一页" aria-label="上一页">‹</button>';
+  resPageSeq(RES_PAGE,tp).forEach(function(p){
+    if(p==='…'){h+='<span class="rc-pg-gap">…</span>';return}
+    h+='<button class="rc-pg-btn'+(p===RES_PAGE?' on':'')+'" data-rcp="'+p+'"'+(p===RES_PAGE?' aria-current="page"':'')+'>'+p+'</button>';
+  });
+  h+='<button class="rc-pg-btn" data-rcp="'+(RES_PAGE+1)+'"'+(RES_PAGE>=tp?' disabled':'')+' title="下一页" aria-label="下一页">›</button>'
+    +'</div></div>';
+  return '<div class="rc-pager">'+h+'</div>';
+}
+/* 翻页后把列表顶部拉回可视区；注入页真实滚动容器是 #res-main-root，不是 window */
+function resPageScrollBack(){
+  var c=document.getElementById('rcBody');if(!c)return;
+  var sc=document.getElementById('res-main-root');
+  if(sc){
+    var r=c.getBoundingClientRect(),sr=sc.getBoundingClientRect();
+    if(r.top<sr.top)sc.scrollBy({top:r.top-sr.top-12,behavior:'smooth'});
+  }else{
+    var w=c.getBoundingClientRect();
+    if(w.top<0)window.scrollBy({top:w.top-12,behavior:'smooth'});
+  }
+}
+
 function renderRes(m){
+  /* 筛选条件一变就回第 1 页（搜索 / 项目 / 负责人 / 状态 / 物理机） */
+  var sig=[_q,_projFilter,_ownerFilter,_statusFilter,_phyFilter,_hideOffline].join('\u0001');
+  if(sig!==_RES_SIG){_RES_SIG=sig;RES_PAGE=1}
   var rows = computeResRows();
   var q=(_q||'').toLowerCase();
+  var total=rows.length;
+  if(RES_PAGE>resPageCount(total))RES_PAGE=resPageCount(total);
+  if(RES_PAGE<1)RES_PAGE=1;
+  var start=(RES_PAGE-1)*RES_PAGE_SIZE;
+  var view=rows.slice(start,start+RES_PAGE_SIZE);
   var title=document.getElementById('rcTitle');
   if(title)title.textContent='资源台账';
-  if(rows.length){
+  if(total){
     var thead='<thead><tr><th>名称</th><th>IP</th><th>所属物理机</th><th>项目</th><th>负责人</th><th>状态</th><th>账号</th><th>密码</th><th style="width:130px">操作</th></tr></thead>';
     var rowHtml=function(row){
       var op = row.kind==='res'
@@ -1080,7 +1161,7 @@ function renderRes(m){
         +'<td style="white-space:nowrap">'+op+'</td></tr>';
     };
     if(_groupByProj){
-      // 按项目分组：每个项目一个分组头
+      /* 按项目分组：不分页（分组头计数以筛选后全量为准，跨页会让统计失真） */
       var groups={};
       rows.forEach(function(r){var p=r.proj||'未分组';(groups[p]=groups[p]||[]).push(r)});
       var keys=Object.keys(groups).sort(function(a,b){return a==='未分组'?1:(b==='未分组'?-1:a.localeCompare(b,'zh'))});
@@ -1091,7 +1172,8 @@ function renderRes(m){
       });
       m.innerHTML+=html+'</tbody></table></div>';
     }else{
-      m.innerHTML+='<div class="rc-table"><table>'+thead+'<tbody>'+rows.map(rowHtml).join('')+'</tbody></table></div>';
+      m.innerHTML+='<div class="rc-table"><table>'+thead+'<tbody>'+view.map(rowHtml).join('')+'</tbody></table></div>'
+        +resPagerHtml(total);
     }
   }else{
     m.innerHTML+='<div class="rc-empty-box">'+(q?'未找到匹配的资源':'暂无资源记录')+'</div>';
@@ -1995,6 +2077,27 @@ document.addEventListener('input',function(e){
     _q=e.target.value.trim();
     renderBody();
   }
+});
+
+// 资源台账分页：翻页 + 每页条数（委托到 document，列表重建后依然有效）
+document.addEventListener('click',function(e){
+  var b=e.target.closest('#rcBody .rc-pg-btn');
+  if(!b||b.disabled)return;
+  var p=parseInt(b.getAttribute('data-rcp'),10);
+  if(!p||p<1||p===RES_PAGE)return;
+  RES_PAGE=p;
+  renderBody();
+  resPageScrollBack();
+});
+document.addEventListener('change',function(e){
+  if(!e.target||e.target.id!=='rcPgSize')return;
+  var v=parseInt(e.target.value,10);
+  if(RES_PAGE_SIZES.indexOf(v)<0)return;
+  RES_PAGE_SIZE=v;
+  try{localStorage.setItem('resPageSize',String(v))}catch(_){}
+  RES_PAGE=1;
+  renderBody();
+  resPageScrollBack();
 });
 
 // 批量导入：CSV 文件读取 + 筛选器

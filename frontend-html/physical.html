@@ -902,9 +902,20 @@ function fillFilters(){
 /* ===================== 渲染：列表 ===================== */
 /* ---------- 分页状态（每页条数记忆在 localStorage） ---------- */
 var PAGE_SIZES = [10,20,30,50,100];
+var PAGE_DEFAULT = 10;   /* 2026-11-13：默认每页 10 条（原 20） */
 var PAGE_SIZE = (function(){
-  var v = parseInt(localStorage.getItem('phyPageSize') || '20', 10);
-  return PAGE_SIZES.indexOf(v) >= 0 ? v : 20;
+  try{
+    var raw = localStorage.getItem('phyPageSize');
+    var v = parseInt(raw || String(PAGE_DEFAULT), 10);
+    /* 旧版默认值是 20：用户从未改过时会残留 '20'，这里迁移一次到新默认 10；
+       迁移后写入标记，之后用户主动选 20 则长期生效 */
+    if(raw === '20' && !localStorage.getItem('phyPageSize.m10')){
+      v = PAGE_DEFAULT;
+      localStorage.setItem('phyPageSize.m10', '1');
+      localStorage.setItem('phyPageSize', String(PAGE_DEFAULT));
+    }
+    return PAGE_SIZES.indexOf(v) >= 0 ? v : PAGE_DEFAULT;
+  }catch(_){ return PAGE_DEFAULT; }
 })();
 var PAGE = 1;
 function pageCount(n){ return Math.max(1, Math.ceil(n / PAGE_SIZE)); }

@@ -102,17 +102,24 @@
       var a = document.createElement('a');
       a.className = 'nav-item res-sub';
       a.id = 'res-cmdb-sub';
-      a.href = 'javascript:void(0)';
+      /* ⛔ 2026-11-16：**不再给 href / onclick** —— 它是分组标题，和「智能分析」一样只有字。
+         原来 href='javascript:void(0)' + onclick=toggleRc() 意味着点这个「标题」会切页签，
+         既违反直觉，也会让它被当成可点导航项。 */
+      a.setAttribute('data-navhead', '1');
+      a.setAttribute('role', 'presentation');
       a.innerHTML = '<span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.66 3.58 3 8 3s8-1.34 8-3V5"/><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/></svg></span><span class="nav-label">资源管理</span><span class="rc-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span><span class="nav-active-bar"></span>';
-      a.onclick = function(e) {
-        e.preventDefault(); e.stopPropagation();
-        toggleRc();
-      };
       return a;
     }
     function ensureSub() {
+      var ex = document.getElementById('res-cmdb-sub');
+      /* ⛔ 2026-11-16：现存节点若是旧版建的（带 href + onclick=toggleRc）也要归一化成纯标题 */
+      if (ex) {
+        ex.setAttribute('data-navhead', '1');
+        if (ex.hasAttribute('href')) ex.removeAttribute('href');
+        if (ex.onclick) ex.onclick = null;
+      }
       var di = devItem();
-      if (!di || document.getElementById('res-cmdb-sub')) return;
+      if (!di || ex) return;
       di.insertAdjacentElement('afterend', makeSub());
       ensureRcSubs();
     }
@@ -154,7 +161,9 @@
       var s = document.getElementById('res-cmdb-sub');
       var rcOn = !!RC_PAGES[_active];
       if (s) {
-        s.classList.toggle('active', rcOn);
+        /* ⛔ 2026-11-16：分组标题不点亮（原来是 s.classList.toggle('active', rcOn)），
+           否则它会被「按 .nav-item.active 统计当前页」的代码当成导航项识别出来。 */
+        mcActiveClasses(s, false);
         if (rcOn) { setHl(null); clearNavActive(); } // 仅资源管理族：清掉其它项（含账号管理）
       }
       syncMcActive(); // 注入页开合/路由切换时同步监控中心子项的强调态
@@ -329,7 +338,13 @@
         if (on) any = true;
         mcActiveClasses(document.getElementById('mc-sub-' + s.k), on);
       });
-      mcActiveClasses(document.getElementById('mc-parent'), any); // 父级跟随（与资源管理父级同样处理）
+      /* ⛔ 2026-11-16：「监控中心」是分组标题，不再跟随子项点亮
+         （原 `mcActiveClasses(mc-parent, any)` 会让它带 active/router-link-active，
+           被任何按 .nav-item.active 统计的代码当成导航项识别）。 */
+      var _p = document.getElementById('mc-parent');
+      if (_p && /(^|\s)(active|router-link-active|router-link-exact-active)(\s|$)/.test(_p.className)) {
+        mcActiveClasses(_p, false);
+      }
       if (any && !_mcOpen) { _mcOpen = true; applyMcOpen(); } // 直达/后退进来时自动展开，避免选中项不可见
       applyHl(); // 保留账号管理的手工高亮（Vue 重渲染/路由切换后重新贴回）
     }
@@ -364,11 +379,19 @@
       var p = document.getElementById('mc-parent');
       if (!p) {
         p = document.createElement('a');
-        p.className = 'nav-item mc-parent'; p.id = 'mc-parent'; p.href = 'javascript:void(0)';
+        p.className = 'nav-item mc-parent'; p.id = 'mc-parent';
+        /* ⛔ 2026-11-16：不给 href、不绑 onclick —— 分组标题只有字（原来点击会折叠整组） */
+        p.setAttribute('data-navhead', '1');
+        p.setAttribute('role', 'presentation');
         p.innerHTML = '<span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg></span><span class="nav-label">监控中心</span><span class="rc-arrow"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg></span><span class="nav-active-bar"></span>';
         p.dataset.perm = 'machines';
-        p.onclick = function (e) { e.preventDefault(); e.stopPropagation(); _mcOpen = !_mcOpen; applyMcOpen(); };
         ref.insertAdjacentElement('beforebegin', p);
+      }
+      /* ⛔ 已存在时（Vue 自己渲染的那份带 href='javascript:void(0)'）也要摘掉链接语义，
+         每次 ensure 都跑 ⇒ Vue 重渲染把它恢复回来也能自愈。 */
+      if (p) {
+        p.setAttribute('data-navhead', '1');
+        if (p.hasAttribute('href')) p.removeAttribute('href');
       }
       /* ⭐ 2026-10-19：**父级已存在时也要逐个补齐子项**。
          旧实现是 `if (document.getElementById('mc-parent')) return;` —— Vue 重渲染很可能
@@ -2259,6 +2282,9 @@
   }
 
   function run() {
+    /* ⛔ 2026-11-16 MC-DASH2 接管总览页后，原生 .disk-panel 被 display:none 隐藏，
+       本模块的渲染会打进一个看不见的面板、还白跑一次接口 ⇒ 直接让位。 */
+    if (document.documentElement.hasAttribute('data-mcdash2')) return;
     var panel = document.querySelector(PANEL_SEL);
     if (!panel) return;
     if (!ST.data) { needFetch(); return; }
@@ -2267,6 +2293,7 @@
   }
 
   function needsWork() {
+    if (document.documentElement.hasAttribute('data-mcdash2')) return false;
     var panel = document.querySelector(PANEL_SEL);
     if (!panel) return false;
     if (!ST.data) return true;
@@ -2727,7 +2754,15 @@
       if (!isHome()) { unmount(); return; }
       var header = document.querySelector('.main-area .dashboard .dash-header');
       if (!header) return;
-      if (document.getElementById(ID)) return;
+      /* ⛔ 2026-11-16 MC-DASH2 接管总览页时，原生 .dash-header 被隐藏
+         ⇒ 按钮要挂到新页面的标题行，否则「全局态势大屏」入口会凭空消失。 */
+      var host = document.querySelector('#mcDash2 .d2-top') || header;
+      /* 挂靠点可能比按钮先/后出现（MC-DASH2 是独立模块）⇒ 已存在但挂错宿主时搬过去 */
+      var old = document.getElementById(ID);
+      if (old) {
+        if (old.parentNode !== host) { try { host.appendChild(old); } catch (e) {} }
+        return;
+      }
       var btn = document.createElement('button');
       btn.type = 'button';
       btn.id = ID;
@@ -2735,7 +2770,7 @@
       btn.title = '在新标签页打开全局运行态势大屏（免登录只读）';
       btn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4M7 12l3-3 3 2 4-4"/></svg><span>全局态势大屏</span>';
       btn.onclick = function () { window.open('/monitor-screen.html', '_blank'); };
-      header.appendChild(btn);
+      host.appendChild(btn);
     } catch (e) { /* 静默降级：入口失败不影响页面 */ }
   }
   function unmount() {
@@ -2750,4 +2785,682 @@
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
   else boot();
+})();
+
+/* ══ MC-DASH2 2026-11-16 · V1 监控总览页重设计 v2（结合 V3 设计语言）═══════════
+ * 需求：把 V1「监控总览」按 V3 的设计语言重做 —— KPI 条 + 24h 渐变面积趋势图 +
+ *       LIVE 事件流 + 卡片顶部高光 + 小字卡头（.eb）。
+ *
+ * ⛔ 信息完整性铁律：原生总览页共 6 张 stat 卡 + 8 个 panel，一个都不许丢。
+ *    stat-grid(6 卡)  → KPI 条
+ *    sla-panel        → SLA 卡
+ *    disk-panel       → 磁盘容量预测卡
+ *    dev-panel        → 设备健康明细
+ *    gauge×3(CPU/内存/磁盘) + 设备分组分布 → 下沉到 B 带（首屏下沿，滚动可达）
+ *    「实时告警」      → 实时事件流（级别筛选 chip）
+ *    「24h 趋势图」    → 新增（原生没有）
+ *
+ * 接管方式：**不改原生 DOM**，只用 html[data-mcdash2] 把 .main-area 的非 topbar 子节点
+ *   display:none，再把 #mcDash2 作为 .main-area 的 flex 子项插入。
+ *   ⇒ Vue 重渲染不会丢（CSS 驱动，无内联样式）；原生节点仍在，Vue patch 锚点不受影响。
+ *
+ * 三重安全阀：
+ *   ① 首屏数据全失败 ⇒ 立即 unmount()，原生总览页原样回来（绝不白屏）
+ *   ② localStorage['mcDash2']='off' 或 URL ?wd=1 ⇒ 永久走原生（用户可自救）
+ *   ③ 每 1s 幂等巡检：路由离开 / root 被清除 / data 属性被抹 ⇒ 自动纠正
+ */
+(function () {
+  var HOST = 'mcDash2';
+  var POLL = 15000;
+  var ATTR = 'data-mcdash2';
+
+  var _timer = null;        // 轮询数据
+  var _heal = null;         // 幂等巡检
+  var _inflight = false;
+  var _lastOk = 0;
+  var _last = null;         // 上一次成功的 {screen,sla,disk}
+  var _failAll = 0;
+  var _dead = false;
+  var _mountedAt = 0;       // 挂载时刻（用于「空壳自愈」判定）
+
+  /* ── 工具 ── */
+  function isHome() {
+    var p = location.pathname.replace(/\/+$/, '');
+    return p === '' || p === '/index.html';
+  }
+  function isOff() {
+    try { if (localStorage.getItem('mcDash2') === 'off') return true; } catch (e) {}
+    return /[?&]wd=1(&|$)/.test(location.search || '');
+  }
+  function token() { try { return localStorage.getItem('token') || ''; } catch (e) { return ''; } }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+  function pct(v) { return (v == null || isNaN(v)) ? '—' : (Math.round(v * 10) / 10).toFixed(1) + '%'; }
+  function col(v, a, b) { return v >= a ? 'var(--d2-bad)' : v >= b ? 'var(--d2-warn)' : 'var(--d2-ok)'; }
+  var LVM = { critical: '严重', error: '严重', warning: '警告', warn: '警告', info: '提示', notice: '提示' };
+  function lvn(v) { return LVM[String(v || '').toLowerCase()] || '提示'; }
+  var LVT = { '严重': 't-bad', '警告': 't-wr', '提示': 't-mu' };
+  function tname(k) {
+    var M = { node_exporter: 'Linux', snmp: '网络设备', vmware: 'vSphere', pve: 'PVE', physical: '物理机', windows: 'Windows' };
+    return M[String(k || '').toLowerCase()] || (k || '其他');
+  }
+  /* 接口 trend 时间戳是 UTC ISO（带 Z）⇒ 一律转本地显示，否则页面差 8 小时 */
+  function hhmm(iso) {
+    if (!iso) return '';
+    var d = new Date(String(iso).replace(' ', 'T'));
+    if (isNaN(d.getTime())) return String(iso).slice(11, 16);
+    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2);
+  }
+  /* 秒级时间戳：15s 轮询如果只显示到分钟，用户根本看不出是否在刷新 */
+  function hhmmss(iso) {
+    var d = new Date(String(iso || '').replace(' ', 'T'));
+    if (isNaN(d.getTime())) d = new Date();
+    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2);
+  }
+  function mmddhhmm(iso) {
+    var d = new Date(String(iso).replace(' ', 'T'));
+    if (isNaN(d.getTime())) return String(iso).replace('T', ' ').slice(5, 16);
+    return ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2) + ' ' + hhmm(iso);
+  }
+  function splitMsg(a) {
+    var m = /^\[([^\]]{1,40})\]\s*/.exec(String(a.message || ''));
+    return m ? { dev: m[1], text: String(a.message).slice(m[0].length) }
+             : { dev: a.machine_name || '—', text: String(a.message || '') };
+  }
+  var IC = {
+    grid: '<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>',
+    spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/>',
+    bell: '<path d="M18 15V10a6 6 0 10-12 0v5l-2 3h16z"/><path d="M10 21h4"/>',
+    cpu: '<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M10 2v3M14 2v3M10 19v3M14 19v3M2 10h3M2 14h3M19 10h3M19 14h3"/>',
+    mem: '<rect x="2" y="7" width="20" height="10" rx="2"/><path d="M6 17v3M12 17v3M18 17v3M6 11h4M14 11h4"/>',
+    disk: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.6"/><path d="M12 3v5"/>',
+    grp: '<path d="M4 20V9M10 20V4M16 20v-7M22 20v-4"/>',
+    refresh: '<path d="M21 12a9 9 0 11-3.2-6.9"/><path d="M21 3v5h-5"/>'
+  };
+  function ic(k, c) {
+    return '<span class="ic" style="background:color-mix(in oklch,' + c + ' 14%,transparent);color:' + c + '">' +
+      '<svg viewBox="0 0 24 24">' + (IC[k] || IC.grid) + '</svg></span>';
+  }
+
+  /* ── 骨架（只渲染一次，后续只更新内容） ── */
+  /* 骨架期的 KPI 占位：⚠ 原来 #d2Kpis 是空的（0 高），数据一到整页向下跳 ~84px。
+     补 6 个等尺寸占位块，骨架 → 数据的位移为 0。 */
+  function kpiSkeleton() {
+    var one = '<div class="kpi ph"><span class="p-lb"></span><span class="p-v"></span><span class="p-s"></span></div>';
+    var out = '';
+    for (var i = 0; i < 6; i++) out += one;
+    return out;
+  }
+
+  function skeleton() {
+    return '' +
+      '<div class="d2-top">' +
+        '<h1>监控总览</h1>' +
+        '<span class="sub">全域机器实时运行状态</span>' +
+        '<span class="sep"></span>' +
+        '<span class="d2-live" id="d2Live"><i></i><span id="d2Stamp">加载中…</span></span>' +
+        '<span class="sp"></span>' +
+        '<button class="d2-btn" type="button" id="d2Reload"><svg viewBox="0 0 24 24">' + IC.refresh + '</svg><span>刷新</span></button>' +
+      '</div>' +
+
+      '<div class="d2-kpis" id="d2Kpis">' + kpiSkeleton() + '</div>' +
+
+      '<div class="d2-a">' +
+        '<section class="card" id="d2Trend">' +
+          '<header><span class="eb">24 小时资源趋势</span><div class="legend" id="d2Legend"></div></header>' +
+          '<div class="body"><div class="chart" id="d2Chart">' +
+            '<div class="yl"></div>' +
+            '<div class="plot"><svg id="d2Svg" viewBox="0 0 1000 200" preserveAspectRatio="none"></svg></div>' +
+            '<div class="xl" id="d2Xl"></div>' +
+            '<div class="cursor" id="d2Cursor"></div>' +
+            '<div class="tip" id="d2Tip"></div>' +
+          '</div></div>' +
+        '</section>' +
+
+        '<section class="card" id="d2Flow">' +
+          '<header><span class="eb">实时事件流</span><span class="meta" id="d2FlowMeta"></span>' +
+            '<div class="chips" id="d2Chips"></div></header>' +
+          '<div class="body"><div class="flow-list" id="d2FlowList"></div></div>' +
+        '</section>' +
+
+        '<section class="card" id="d2Health">' +
+          '<header><span class="eb">设备健康明细</span><span class="meta" id="d2HealthMeta"></span></header>' +
+          '<div class="body"><div class="tbl"><table>' +
+            '<thead><tr><th style="width:18%">设备</th><th>IP</th>' +
+            '<th class="th-r">CPU</th><th class="th-r">内存</th><th class="th-r">磁盘</th>' +
+            '<th class="th-r">负载</th><th class="th-r">状态</th></tr></thead>' +
+            '<tbody id="d2HealthBody"></tbody></table></div></div>' +
+        '</section>' +
+
+        '<section class="card" id="d2Sla">' +
+          '<header><span class="eb">SLA 可用性 · 7 天</span><span class="meta" id="d2SlaTag"></span></header>' +
+          '<div class="body">' +
+            '<div class="sla-top"><span class="n" id="d2SlaNum">—</span><span class="lb">平均可用率</span></div>' +
+            '<div class="sla-kv" id="d2SlaKv"></div>' +
+            '<div class="d2-roll" id="d2SlaList"></div>' +
+          '</div>' +
+        '</section>' +
+
+        '<section class="card" id="d2Disk">' +
+          '<header><span class="eb">磁盘容量预测</span><span class="meta" id="d2DiskTag"></span></header>' +
+          '<div class="body"><div class="dk-sum" id="d2DiskSum"></div><div class="d2-roll" id="d2DiskList"></div></div>' +
+        '</section>' +
+      '</div>' +
+
+      '<div class="d2-b">' +
+        gaugeCard('d2G1', 'CPU 水位', 60) + gaugeCard('d2G2', '内存水位', 70) + gaugeCard('d2G3', '磁盘水位', 70) +
+        '<section class="card" id="d2Grp">' +
+          '<header><span class="eb">设备分组分布</span><span class="meta" id="d2GrpMeta"></span></header>' +
+          '<div class="body"><div class="grp" id="d2GrpList"></div></div>' +
+        '</section>' +
+      '</div>';
+  }
+  function gaugeCard(id, title, mk) {
+    return '<section class="card" id="' + id + '">' +
+      '<header><span class="eb">' + title + '</span><span class="meta"></span></header>' +
+      '<div class="body"><div class="gauge">' +
+        '<div class="n"><span class="v">—</span><span class="u">平均</span></div>' +
+        '<div class="wl"><i style="width:0%"></i><span class="mk" style="left:' + mk + '%"></span></div>' +
+        '<div class="side"></div>' +
+      '</div></div></section>';
+  }
+
+  /* ── 渲染：KPI 条 ── */
+  function paintKpis(D) {
+    var S = (D.screen && D.screen.data) || {};
+    var ST = S.stats || {}, TR = (S.trend && S.trend.series) || {};
+    function avg(arr) { var s = 0, n = 0; (arr || []).forEach(function (p) { if (p && p.value > 0) { s += p.value; n++; } }); return n ? s / n : null; }
+    function last(arr) { for (var i = (arr || []).length - 1; i >= 0; i--) { if (arr[i] && arr[i].value > 0) return arr[i].value; } return null; }
+    function delta(now, base) {
+      if (now == null || base == null || !base) return '\u00a0';
+      var d = now - base;
+      return (d >= 0 ? '+' : '') + d.toFixed(1) + ' vs 24h 均值';
+    }
+    var cpuNow = last(TR.cpu_percent), memNow = last(TR.memory_percent), dskNow = last(TR.disk_percent);
+    if (cpuNow == null) cpuNow = ST.avg_cpu;
+    if (memNow == null) memNow = ST.avg_memory;
+    if (dskNow == null) dskNow = ST.avg_disk;
+    var total = ST.total_machines || 0, online = ST.online_count || 0;
+    var rate = total ? online / total * 100 : 0;
+    var rows = [
+      { k: 'grid', c: 'var(--d2-acc)', lb: '管理设备', n: total, u: '台', sb: '在线 ' + online + ' · 离线 ' + (total - online), w: 100, bc: 'var(--d2-acc)' },
+      { k: 'spark', c: 'var(--d2-ok)', lb: '在线设备', n: online, u: '台', sb: '在线率 ' + rate.toFixed(1) + '%', w: rate, bc: 'var(--d2-ok)' },
+      { k: 'cpu', c: 'var(--d2-acc)', lb: 'CPU 使用率', n: cpuNow == null ? '—' : cpuNow.toFixed(1), u: '%', sb: delta(cpuNow, avg(TR.cpu_percent)), w: cpuNow || 0, bc: 'var(--d2-acc)' },
+      { k: 'mem', c: 'var(--d2-a2)', lb: '内存使用率', n: memNow == null ? '—' : memNow.toFixed(1), u: '%', sb: delta(memNow, avg(TR.memory_percent)), w: memNow || 0, bc: 'var(--d2-a2)' },
+      { k: 'disk', c: 'var(--d2-a3)', lb: '磁盘使用率', n: dskNow == null ? '—' : dskNow.toFixed(1), u: '%', sb: delta(dskNow, avg(TR.disk_percent)), w: dskNow || 0, bc: 'var(--d2-a3)' },
+      { k: 'bell', c: 'var(--d2-bad)', lb: '今日告警', n: ST.today_alerts || 0, u: '条', sb: '未处理 ' + (ST.unresolved_alerts || 0) + ' · 涉及 ' + (ST.alert_machines || 0) + ' 台', w: Math.min(100, (ST.alert_machines || 0) / Math.max(1, total) * 200), bc: 'var(--d2-bad)' }
+    ];
+    $('#d2Kpis').innerHTML = rows.map(function (r) {
+      return '<div class="kpi"><div class="lb">' + ic(r.k, r.c) + '<span>' + r.lb + '</span></div>' +
+        '<div class="vv"><span class="n">' + r.n + '</span><span class="u">' + r.u + '</span></div>' +
+        '<div class="sb">' + (r.sb || '&nbsp;') + '</div>' +
+        '<div class="bar"><i style="width:' + Math.max(2, Math.min(100, r.w || 0)) + '%;background:' + r.bc + '"></i></div></div>';
+    }).join('');
+  }
+
+  /* ── 渲染：24h 趋势图（手写 SVG，零依赖） ── */
+  var SER = [
+    { key: 'cpu_percent', name: 'CPU', color: 'var(--d2-acc)', id: 'cpu' },
+    { key: 'memory_percent', name: '内存', color: 'var(--d2-a2)', id: 'mem' },
+    { key: 'disk_percent', name: '磁盘', color: 'var(--d2-a3)', id: 'dsk' }
+  ];
+  var _trendArr = [];
+  function paintTrend(D) {
+    var S = (D.screen && D.screen.data) || {};
+    var TR = (S.trend && S.trend.series) || {};
+    var W = 1000, H = 200;
+    _trendArr = TR.cpu_percent || [];
+    /* ⛔ 固定 0~100 轴会把 8%~40% 的三条线全压在底部，看不出任何波动
+       ⇒ 自适应上限：20/40/60/80/100 里第一个 ≥ 峰值×1.15（四等分都是整数刻度） */
+    var peak = 0;
+    SER.forEach(function (s) { (TR[s.key] || []).forEach(function (p) { if (p && p.value > 0 && p.value > peak) peak = p.value; }); });
+    var CEIL = [20, 40, 60, 80, 100].filter(function (c) { return c >= peak * 1.15; })[0] || 100;
+    function yOf(v) { return H - Math.min(CEIL, v) / CEIL * H; }
+    function build(series) {
+      var d = '', started = false;
+      for (var k = 0; k < series.length; k++) {
+        var p = series[k];
+        if (!p || !(p.value > 0)) continue;           // Influx 有 0 值脏点，跳过并断点续画
+        var x = series.length > 1 ? (k / (series.length - 1)) * W : 0;
+        d += (started ? ' L' : 'M') + x.toFixed(1) + ' ' + yOf(p.value).toFixed(1);
+        started = true;
+      }
+      return d;
+    }
+    var g = '';
+    var ticksY = [0, 1, 2, 3, 4].map(function (i) { return Math.round(CEIL * i / 4 * 10) / 10; });
+    ticksY.forEach(function (v) {
+      g += '<line x1="0" y1="' + yOf(v).toFixed(1) + '" x2="' + W + '" y2="' + yOf(v).toFixed(1) + '" ' +
+        'stroke="var(--d2-line)" stroke-width="1" vector-effect="non-scaling-stroke" ' +
+        'stroke-dasharray="' + (v === 0 ? '0' : '3 4') + '" opacity="' + (v === 0 ? 1 : .7) + '"/>';
+    });
+    var yl = document.querySelector('#mcDash2 #d2Chart .yl');
+    if (yl) yl.innerHTML = ticksY.slice().reverse().map(function (v) { return '<span>' + v + '%</span>'; }).join('');
+    SER.forEach(function (s) {
+      g += '<defs><linearGradient id="d2g-' + s.id + '" x1="0" y1="0" x2="0" y2="1">' +
+        '<stop offset="0%" stop-color="' + s.color + '" stop-opacity=".16"/>' +
+        '<stop offset="100%" stop-color="' + s.color + '" stop-opacity="0"/></linearGradient></defs>';
+    });
+    SER.forEach(function (s) {
+      var line = build(TR[s.key] || []);
+      if (!line) return;
+      g += '<path class="area" d="' + line + ' L ' + W + ' ' + H + ' L 0 ' + H + ' Z" fill="url(#d2g-' + s.id + ')" stroke="none"/>';
+      g += '<path d="' + line + '" fill="none" stroke="' + s.color + '" stroke-width="1.8" ' +
+        'stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/>';
+    });
+    var svg = $('#d2Svg'); if (svg) svg.innerHTML = g;
+
+    var xl = $('#d2Xl'), ticks = [];
+    for (var t = 0; t < 5; t++) {
+      var idx = Math.round(t * (_trendArr.length - 1) / 4);
+      ticks.push('<span>' + (_trendArr[idx] ? hhmm(_trendArr[idx].time) : '') + '</span>');
+    }
+    if (xl) xl.innerHTML = ticks.join('');
+
+    var lg = $('#d2Legend');
+    if (lg) lg.innerHTML = SER.map(function (s) {
+      var a = TR[s.key] || [], v = null;
+      for (var i = a.length - 1; i >= 0; i--) { if (a[i] && a[i].value > 0) { v = a[i].value; break; } }
+      return '<span class="lg"><i style="background:' + s.color + '"></i>' + s.name +
+        '<b>' + (v == null ? '—' : v.toFixed(1) + '%') + '</b></span>';
+    }).join('');
+    return TR;
+  }
+
+  /* ── 渲染：实时事件流 ── */
+  var FV = '';
+  function paintFlow(D) {
+    var S = (D.screen && D.screen.data) || {};
+    var AL = S.alerts || [];
+    var list = AL.filter(function (a) { return !FV || lvn(a.level) === FV; }).slice(0, 40);
+    var meta = $('#d2FlowMeta');
+    if (meta) meta.textContent = list.length + ' 条';
+    var box = $('#d2FlowList');
+    if (!box) return;
+    box.innerHTML = list.map(function (a) {
+      var lv = lvn(a.level), s = splitMsg(a);
+      return '<div class="ev"><span class="tm">' + esc(hhmm(a.created_at)) + '</span>' +
+        '<div><div class="ms">' + esc(s.text) + '</div>' +
+        '<div class="ft"><span class="tag ' + (LVT[lv] || 't-mu') + '">' + lv + '</span>' +
+        '<span class="dv">' + esc(s.dev) + '</span>' +
+        '<span class="ty">' + esc(String(a.type || '')) + '</span></div></div></div>';
+    }).join('') || '<div class="empty">当前筛选下无事件</div>';
+  }
+
+  /* ── 渲染：设备健康明细（离线优先，再按综合负载） ── */
+  function paintHealth(D) {
+    var S = (D.screen && D.screen.data) || {};
+    var MA = S.machines || [];
+    function score(m) { var x = m.metrics || {}; return (x.cpu || 0) * .35 + (x.memory || 0) * .35 + (x.disk || 0) * .2 + (x.load || 0) * .1; }
+    /* 口径对齐原生：**按综合负载降序**。离线机没有指标 ⇒ score 为 0 ⇒ 自然沉底，
+       不要手动「离线优先」提到最前（那会让表头几行全是连字符，看着像坏了）。 */
+    var list = MA.slice().sort(function (a, b) {
+      var d = score(b) - score(a);
+      if (d) return d;
+      return (a.online_status === 'online' ? 1 : 0) - (b.online_status === 'online' ? 1 : 0);
+    }).slice(0, 10);
+    var meta = $('#d2HealthMeta');
+    if (meta) meta.textContent = '综合负载 Top ' + list.length + ' / ' + MA.length;
+    var body = $('#d2HealthBody');
+    if (!body) return;
+    body.innerHTML = list.map(function (m) {
+      var x = m.metrics || {};
+      function cell(v) {
+        var c = col(v, 85, 70);
+        return '<td class="r"><span class="mtr"><span class="tr"><i style="width:' +
+          Math.max(0, Math.min(100, v || 0)) + '%;background:' + c + '"></i></span>' +
+          '<b style="color:' + c + '">' + (v == null ? '—' : v.toFixed(1)) + '</b></span></td>';
+      }
+      var on = m.online_status === 'online';
+      return '<tr><td><span class="st" style="background:' + (on ? 'var(--d2-ok)' : 'var(--d2-bad)') + '"></span>' +
+        '<span class="nm">' + esc(m.name) + '</span><span class="dt">' + esc(tname(m.device_type)) + '</span></td>' +
+        '<td class="mono" style="color:var(--d2-ink4);font-size:11px">' + esc(m.ip || '—') + '</td>' +
+        cell(x.cpu) + cell(x.memory) + cell(x.disk) +
+        '<td class="r mono" style="color:' + col(x.load, 70, 45) + '">' + (x.load == null ? '—' : x.load + '%') + '</td>' +
+        '<td class="r"><span class="tag ' + (on ? (m.health === 'maintenance' ? 't-ac' : 't-ok') : 't-bad') + '">' +
+        (on ? (m.health === 'maintenance' ? '维护' : '在线') : '离线') + '</span></td></tr>';
+    }).join('') || '<tr><td colspan="7" style="color:var(--d2-ink4)">无设备数据</td></tr>';
+  }
+
+  /* ── 渲染：SLA ── */
+  function paintSla(D) {
+    var S = (D.screen && D.screen.data) || {};
+    var ST = S.stats || {};
+    var SLA = (D.sla && D.sla.data) || {};
+    var s = SLA.summary || {}, n = s.avg_sla;
+    var num = $('#d2SlaNum');
+    if (num) num.textContent = (n == null ? '—' : n.toFixed(2) + '%');
+    var tag = $('#d2SlaTag');
+    if (tag) tag.innerHTML = (n == null) ? '' : '<span class="tag ' + (n >= 99 ? 't-ok' : n >= 90 ? 't-wr' : 't-bad') + '">' +
+      (n >= 99 ? '达标' : n >= 90 ? '偏低' : '低') + '</span>';
+    var kv = $('#d2SlaKv');
+    if (kv) kv.innerHTML = [
+      ['健康设备', s.healthy_count || 0], ['需关注', s.warning_count || 0],
+      ['资源预警', s.early_warnings || 0], ['监控中', ST.monitored_count || 0]
+    ].map(function (x) { return '<div class="kv"><div class="l">' + x[0] + '</div><div class="v">' + x[1] + '</div></div>'; }).join('');
+    var ms = (SLA.machines || []).slice().sort(function (a, b) { return (a.sla || 0) - (b.sla || 0); }).slice(0, 8);
+    var list = $('#d2SlaList');
+    if (list) list.innerHTML = ms.map(function (m) {
+      var p = Math.max(0, Math.min(100, m.sla || 0));
+      var c = p >= 95 ? 'var(--d2-ok)' : p >= 80 ? 'var(--d2-warn)' : 'var(--d2-bad)';
+      return '<div class="sla-row"><span class="nm">' + esc(m.name) + '</span>' +
+        '<span class="vv" style="color:' + c + '">' + p.toFixed(2) + '%</span>' +
+        '<span class="tr"><i style="width:' + p + '%;background:' + c + '"></i></span></div>';
+    }).join('') || '<div class="empty">无 SLA 数据</div>';
+  }
+
+  /* ── 渲染：磁盘容量预测 ── */
+  function paintDisk(D) {
+    var DISK = (D.disk && D.disk.data) || {};
+    var s = DISK.summary || {};
+    var ps = (DISK.predictions || []).slice().sort(function (a, b) {
+      return (a.days_until_full == null ? 1e9 : a.days_until_full) - (b.days_until_full == null ? 1e9 : b.days_until_full);
+    });
+    /* ⛔ 后端 6 档 status 必须用满：critical/warning/notice 都要算「需关注」
+       只筛 warning 会静默吞掉 notice 档（历史上正是这样漏掉了唯一需人工关注的机器） */
+    var bad = (s.critical || 0) + (s.warnings || 0) + (s.warnings == null && s.warning ? s.warning : 0);
+    var att = (s.attention != null) ? s.attention : (bad + (s.notices || 0));
+    var tag = $('#d2DiskTag');
+    if (tag) tag.textContent = '需关注 ' + att + ' / 共 ' + (s.total || ps.length) + ' 台';
+    var sum = $('#d2DiskSum');
+    if (sum) sum.innerHTML =
+      '<span class="tag ' + (bad ? 't-bad' : 't-mu') + '">预警 ' + bad + '</span>' +
+      '<span class="tag t-ac">关注 ' + att + '</span>' +
+      '<span class="tag t-mu">数据不足 ' + (s.insufficient || 0) + '</span>' +
+      '<span class="dk-note">按剩余天数排序</span>';
+    var risky = ps.filter(function (m) { return m.days_until_full != null; }).slice(0, 6);
+    if (!risky.length) risky = ps.slice(0, 6);
+    var list = $('#d2DiskList');
+    if (list) list.innerHTML = risky.map(function (m) {
+      var p = Math.min(100, m.current_disk_pct || 0);
+      var c = p >= 85 ? 'var(--d2-bad)' : p >= 70 ? 'var(--d2-warn)' : 'var(--d2-a3)';
+      var d = m.days_until_full;
+      return '<div class="dk-row"><span class="nm">' + esc(m.machine_name) + '</span>' +
+        '<span class="dd">' + (d == null ? '—' : Math.round(d) + ' 天') + '</span>' +
+        '<span class="vv" style="color:' + c + '">' + p.toFixed(1) + '%</span>' +
+        '<span class="tr"><i style="width:' + p + '%;background:' + c + '"></i></span></div>';
+    }).join('') || '<div class="empty">暂无磁盘预测数据</div>';
+  }
+
+  /* ── 渲染：B 带三仪表 + 分组分布 ── */
+  function paintGauges(D) {
+    var S = (D.screen && D.screen.data) || {};
+    var ST = S.stats || {}, TR = (S.trend && S.trend.series) || {};
+    function setGauge(id, v, color, rows) {
+      var card = document.getElementById(id);
+      if (!card) return;
+      var bar = card.querySelector('.wl i'), val = card.querySelector('.v'), side = card.querySelector('.side');
+      var p = Math.max(0, Math.min(100, v || 0));
+      if (bar) { bar.style.width = p + '%'; bar.style.background = color; }
+      if (val) { val.textContent = (v == null ? '—' : p.toFixed(1) + '%'); val.style.color = color; }
+      if (side) side.innerHTML = rows.map(function (r) {
+        return '<span class="r">' + r[0] + '<b>' + r[1] + '</b></span>';
+      }).join('');
+    }
+    function peakOf(k) { var m = 0; (TR[k] || []).forEach(function (p) { if (p && p.value > m) m = p.value; }); return m; }
+    function avgOf(k) { var s = 0, n = 0; (TR[k] || []).forEach(function (p) { if (p && p.value > 0) { s += p.value; n++; } }); return n ? s / n : null; }
+    var MA = S.machines || [];
+    function over(k, lim) { return MA.filter(function (m) { return (m.metrics || {})[k] >= lim; }).length; }
+    setGauge('d2G1', ST.avg_cpu, col(ST.avg_cpu, 80, 60), [
+      ['24h 峰值', peakOf('cpu_percent').toFixed(1) + '%'],
+      ['24h 均值', (avgOf('cpu_percent') || 0).toFixed(1) + '%'],
+      ['≥ 60% 台数', over('cpu', 60) + ' 台']
+    ]);
+    setGauge('d2G2', ST.avg_memory, col(ST.avg_memory, 85, 70), [
+      ['24h 峰值', peakOf('memory_percent').toFixed(1) + '%'],
+      ['24h 均值', (avgOf('memory_percent') || 0).toFixed(1) + '%'],
+      ['≥ 70% 台数', over('memory', 70) + ' 台']
+    ]);
+    setGauge('d2G3', ST.avg_disk, col(ST.avg_disk, 85, 70), [
+      ['24h 峰值', peakOf('disk_percent').toFixed(1) + '%'],
+      ['24h 均值', (avgOf('disk_percent') || 0).toFixed(1) + '%'],
+      ['≥ 70% 台数', over('disk', 70) + ' 台']
+    ]);
+
+    /* 设备分组分布：按 group_name 聚合在线/离线（数据源即 screen.machines，无需额外接口） */
+    var map = {}, order = [];
+    MA.forEach(function (m) {
+      var g = (m.group_name || '').trim() || '未分组';
+      if (!map[g]) { map[g] = { g: g, on: 0, off: 0 }; order.push(g); }
+      if (m.online_status === 'online') map[g].on++; else map[g].off++;
+    });
+    var gs = order.map(function (g) { return map[g]; })
+      .sort(function (a, b) { return (b.on + b.off) - (a.on + a.off); }).slice(0, 6);
+    var meta = $('#d2GrpMeta');
+    if (meta) meta.textContent = 'Top ' + gs.length + ' / ' + order.length + ' 组';
+    var gl = $('#d2GrpList');
+    if (gl) gl.innerHTML = gs.map(function (x) {
+      var tot = x.on + x.off || 1;
+      return '<div class="grp-row"><span class="nm">' + esc(x.g) + '</span>' +
+        '<span class="vv">' + x.on + '/' + tot + '</span>' +
+        '<span class="tr">' +
+          '<i style="width:' + (x.on / tot * 100) + '%;background:var(--d2-ok)"></i>' +
+          '<i style="width:' + (x.off / tot * 100) + '%;background:var(--d2-bad)"></i>' +
+        '</span></div>';
+    }).join('') || '<div class="empty">无分组数据</div>';
+  }
+
+  /* ── 统一渲染入口 ── */
+  function paint(D) {
+    if (!D || _dead) return;
+    try {
+      paintKpis(D); paintTrend(D); paintFlow(D); paintHealth(D); paintSla(D); paintDisk(D); paintGauges(D);
+      bindChartHover();
+    } catch (e) { /* 单块渲染失败不影响其它块 */ }
+  }
+
+  /* ── 趋势图 hover（委托到 chart 容器，Vue 重渲染也不丢） ── */
+  var _hoverBound = false;
+  function bindChartHover() {
+    if (_hoverBound) return;
+    var wrap = document.getElementById('d2Chart');
+    if (!wrap) return;
+    _hoverBound = true;
+    var plot = wrap.querySelector('.plot');
+    var cursor = wrap.querySelector('#d2Cursor'), tip = wrap.querySelector('#d2Tip');
+    wrap.addEventListener('mousemove', function (e) {
+      if (!_trendArr.length || !plot) return;
+      var r = plot.getBoundingClientRect();
+      var f = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      var i = Math.round(f * (_trendArr.length - 1));
+      cursor.style.left = (28 + f * r.width) + 'px';
+      cursor.style.opacity = '1';
+      var cur = _last && _last.screen && _last.screen.data && _last.screen.data.trend ? _last.screen.data.trend.series : {};
+      var rows = SER.map(function (s) {
+        var a = cur[s.key] || [], v = a[i] ? a[i].value : null;
+        return '<div class="r"><i style="background:' + s.color + '"></i>' + s.name +
+          '<b>' + (v == null || v <= 0 ? '—' : v.toFixed(1) + '%') + '</b></div>';
+      }).join('');
+      tip.innerHTML = '<div class="tm">' + (_trendArr[i] ? mmddhhmm(_trendArr[i].time) : '') + '</div>' + rows;
+      tip.style.opacity = '1';
+      var tw = tip.offsetWidth;
+      tip.style.left = Math.min(wrap.clientWidth - tw / 2 - 4, Math.max(tw / 2 + 4, 28 + f * r.width)) + 'px';
+      tip.style.top = Math.max(2, (e.clientY - wrap.getBoundingClientRect().top) - 8) + 'px';
+    });
+    wrap.addEventListener('mouseleave', function () {
+      cursor.style.opacity = '0'; tip.style.opacity = '0';
+    });
+  }
+
+  /* ── DOM 小工具 ── */
+  function $(sel) { try { return document.querySelector('#mcDash2 ' + sel); } catch (e) { return null; } }
+
+  /* ── 取数 ── */
+  function getJSON(url, needAuth) {
+    var opt = { cache: 'no-store' };
+    if (needAuth) {
+      var t = token();
+      opt.headers = t ? { Authorization: 'Bearer ' + t } : {};
+    }
+    return fetch(url, opt).then(function (r) {
+      if (!r.ok) throw new Error(url + ' ' + r.status);
+      return r.json();
+    });
+  }
+  function load(forcePaint) {
+    if (_inflight || _dead) return;
+    _inflight = true;
+    var jobs = [
+      getJSON('/api/metrics/public/screen', false),
+      getJSON('/api/advanced/sla', true).catch(function () { return null; }),
+      getJSON('/api/advanced/disk-predictions', true).catch(function () { return null; })
+    ];
+    Promise.all(jobs).then(function (res) {
+      _inflight = false;
+      if (_dead) return;
+      if (!res[0]) throw new Error('screen empty');
+      _last = { screen: res[0], sla: res[1], disk: res[2] };
+      _lastOk = Date.now(); _failAll = 0;
+      var live = $('#d2Live'), stamp = $('#d2Stamp');
+      if (live) live.className = 'd2-live';
+      if (stamp) stamp.textContent = '刷新于 ' + hhmmss(new Date().toISOString()) + ' · 每 15s';
+      paint(_last);
+    }).catch(function () {
+      _inflight = false;
+      if (_dead) return;
+      _failAll++;
+      if (!_last) {                       // 首屏就连不上 ⇒ 立刻把原生总览还回去，绝不白屏
+        if (_failAll >= 2) unmount(true);
+        return;
+      }
+      /* 已有数据：保留上次内容，只把状态灯变黄/红，绝不把页面清空 */
+      var live = $('#d2Live'), stamp = $('#d2Stamp');
+      if (live) live.className = 'd2-live ' + (_failAll >= 3 ? 'err' : 'stale');
+      if (stamp) stamp.textContent = '数据停留在 ' + hhmmss(new Date(_lastOk).toISOString()) + '（重试中）';
+    });
+  }
+
+  /* ── 挂载 / 卸载 ── */
+  function mount() {
+    if (document.getElementById(HOST)) return;
+    var main = document.querySelector('.main-area');
+    if (!main) return;
+    var root = document.createElement('div');
+    root.id = HOST;
+    root.innerHTML = skeleton();
+    main.appendChild(root);
+    document.documentElement.setAttribute(ATTR, '1');
+    _dead = false;
+    _mountedAt = Date.now();
+    try {
+      var rb = document.getElementById('d2Reload');
+      if (rb) rb.addEventListener('click', function () {
+        var st = document.getElementById('d2Stamp');
+        if (st) st.textContent = '刷新中…';
+        load(true);
+      });
+      var chips = document.getElementById('d2Chips');
+      if (chips) {
+        chips.innerHTML = ['', '严重', '警告'].map(function (l) {
+          return '<button class="chip' + (FV === l ? ' on' : '') + '" type="button" data-lv="' + l + '">' + (l || '全部') + '</button>';
+        }).join('');
+        chips.addEventListener('click', function (e) {
+          var t = e.target.closest('[data-lv]'); if (!t) return;
+          FV = t.getAttribute('data-lv');
+          [].forEach.call(this.children, function (x) { x.classList.toggle('on', x.getAttribute('data-lv') === FV); });
+          if (_last) paintFlow(_last);
+        });
+      }
+    } catch (e) {}
+    load(false);
+    if (_timer) clearInterval(_timer);
+    _timer = setInterval(function () { load(false); }, POLL);
+  }
+  function unmount(failed) {
+    _dead = true;
+    if (_timer) { clearInterval(_timer); _timer = null; }
+    var root = document.getElementById(HOST);
+    if (root && root.parentNode) root.parentNode.removeChild(root);
+    document.documentElement.removeAttribute(ATTR);
+    _hoverBound = false;
+    if (failed) {
+      try { sessionStorage.setItem('mcDash2Fail', '1'); } catch (e) {}   // 本次会话不再尝试接管
+    }
+  }
+
+  /* ── 是否该接管（纯判定，无副作用） ──
+     ⛔⛔ 必须判 token：未登录/登录过期时 pathname 仍是 '/'，而登录页**也用 .main-area**
+     （实测密码框在 .main-area > .content 里）。提前挂 data-mcdash2 会把登录表单一起藏掉。 */
+  function wantTakeover() {
+    if (!isHome() || isOff()) return false;
+    if (!token()) return false;
+    try { if (sessionStorage.getItem('mcDash2Fail') === '1') return false; } catch (e) {}
+    return true;
+  }
+  /* ⛔ 尽早藏原生页：mc-custom.js 是普通脚本、排在 Vue 的 type=module 之前执行，
+     这一句跑完时 Vue 连 #app 都还没渲染 ⇒ 原生总览从第一帧起就被 CSS 藏掉，不再闪现。
+     （改前实测：原生老总览每次刷新可见 270~677ms，然后才被接管。） */
+  function arm() {
+    if (!wantTakeover()) return;
+    if (!document.documentElement.hasAttribute(ATTR)) document.documentElement.setAttribute(ATTR, '1');
+  }
+
+  /* 外壳一出现就挂骨架。原来靠 1s 巡检等 `.main-area .dashboard`，
+     等于把「等原生页渲染完」+「最多 1 秒」都算进了空窗。 */
+  var _mo = null, _moPend = false;
+  function observe() {
+    if (_mo || !window.MutationObserver) return;
+    _mo = new MutationObserver(function () {
+      if (_moPend) return;
+      _moPend = true;
+      requestAnimationFrame(function () { _moPend = false; tick(); });
+    });
+    try { _mo.observe(document.documentElement, { childList: true, subtree: true }); }
+    catch (e) { _mo = null; }
+  }
+  function unobserve() { if (_mo) { try { _mo.disconnect(); } catch (e) {} _mo = null; } }
+
+  /* ── 幂等巡检（1s）：路由 / 开关 / 锚点自愈 ── */
+  function tick() {
+    if (!wantTakeover()) {
+      unobserve();
+      if (document.getElementById(HOST)) unmount(false);
+      /* 已 arm 但还没挂上就切走了 ⇒ 必须把开关摘掉，否则原生页被永久藏住 */
+      if (document.documentElement.hasAttribute(ATTR)) document.documentElement.removeAttribute(ATTR);
+      return;
+    }
+    arm();
+    /* ⛔ 只要外壳在就挂，不再等原生 .dashboard —— 那一等就是 0.3~0.7s 的旧页面闪现 */
+    if (!document.querySelector('.main-area')) { observe(); return; }
+    if (!document.getElementById(HOST)) { mount(); return; }
+    unobserve();
+    /* ⛔ 空壳自愈：骨架在、但 20s 还没渲染出任何 KPI（脚本报错 / 接口长期打不通）
+       ⇒ 立刻把原生总览还回去。宁可用户看到旧页面，也不能让他盯着一片空白。
+       （2026-11-16 实踩：一次 hhmmss 未定义的 ReferenceError 让页面只剩空骨架。） */
+    if (!_last && _mountedAt && Date.now() - _mountedAt > 20000
+        && document.querySelectorAll('#mcDash2 .kpi').length === 0) {
+      try { console.warn('[MC-DASH2] 20s 内未渲染出 KPI，自动回退原生总览'); } catch (e) {}
+      unmount(true);
+    }
+  }
+
+  function boot() {
+    arm();
+    tick();
+    _heal = setInterval(tick, 1000);
+    observe();
+    window.addEventListener('popstate', function () { arm(); requestAnimationFrame(tick); setTimeout(tick, 60); });
+    var ps = history.pushState;
+    if (ps) {
+      history.pushState = function () {
+        var r = ps.apply(this, arguments);
+        /* 回总览这一跳：先藏（同步）再挂（下一帧），避免 SPA 内部导航也闪一下原生页 */
+        if (isHome() && !isOff()) arm();
+        requestAnimationFrame(tick);
+        setTimeout(tick, 60);
+        return r;
+      };
+    }
+  }
+
+  /* ⛔ 同步执行（不等 DOMContentLoaded）：本脚本先于 Vue 模块跑完，此刻上开关才来得及 */
+  arm();
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+
+  /* 供 E2E / 排障使用 */
+  window.__MC_DASH2__ = { mount: mount, unmount: unmount, load: load, state: function () { return { mounted: !!document.getElementById(HOST), lastOk: _lastOk, fails: _failAll }; } };
 })();

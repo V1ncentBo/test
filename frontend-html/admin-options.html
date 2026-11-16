@@ -491,6 +491,194 @@ input.rc-inp[list]::-webkit-calendar-picker-indicator{opacity:0;cursor:pointer}
 .rc-btn-secondary:hover{background:var(--n100);border-color:var(--n500)}
 .rc-btn-danger{background:var(--r600);color:#fff;border:1px solid var(--r600)}
 .rc-btn-danger:hover{background:#b91c1c;border-color:#b91c1c}
+
+/* [[RES-OV2-CSS-BEGIN]] */
+/* ══ RES-OV2 2026-11-16 · 资源总览 v2（与「监控总览 v2」同一套设计语言）══════════
+ * 作用域：全部收窄到 `.rc-root.rc-ov2`（仅 overview 页签），其它 5 个页签完全不受影响。
+ * 色值：一律用本页既有 token（--n50/--n200/--n900/--navy-700/--g600/--a600/--r600），
+ *       它们在 .rc-root 里已映射到平台 token，深色随平台自动翻转，不需要 [data-theme] 选择器
+ *       （注入页的 <style> 会被引擎包进 @scope(#res-main-root)，外部祖先选择器会失效）。
+ * ══════════════════════════════════════════════════════════════════════════ */
+
+/* 页签开关 + 让内容接管整屏高度（#res-main-root 是 overflow:auto，内部必须自己撑满） */
+.rc-root.rc-ov2{height:100%;display:flex;flex-direction:column;overflow:hidden}
+.rc-root.rc-ov2 .rc-head{display:none}                 /* 标题/描述与侧栏高亮重复，让高度给内容 */
+.rc-root.rc-ov2 .rc-main{flex:1;min-height:0;overflow:hidden;display:flex;flex-direction:column;padding:12px 16px 14px}
+.rc-root.rc-ov2 #rcStats,.rc-root.rc-ov2 #rcToolbar{display:none}
+.rc-root.rc-ov2 #rcBody{flex:1;min-height:0;display:flex;flex-direction:column}
+
+#rv2{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;font-size:14px;
+  /* ⛔ 必须显式声明：.rc-root 自己的栈是 'Geist','Inter',system-ui（两者都没装 ⇒ 落到 system-ui ⇒ 微软雅黑），
+     与平台 shell 页面 / 侧栏（命中 Segoe UI）不一致。收窄到 #rv2，不影响资源族其它页面。 */
+  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+#rv2 *{box-sizing:border-box}
+
+/* ── 标题行 ── */
+#rv2 .rv2-top{flex:0 0 auto;display:flex;align-items:center;gap:9px;height:30px;min-height:30px}
+#rv2 .rv2-top h2{margin:0;font-size:16px;font-weight:600;letter-spacing:-.01em;color:var(--n900)}
+#rv2 .rv2-top .sub{font-size:11.5px;color:var(--n500)}
+#rv2 .rv2-top .sep{width:1px;height:16px;background:var(--n200)}
+#rv2 .rv2-top .sp{flex:1}
+#rv2 .rv2-live{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--n500);
+  font-variant-numeric:tabular-nums}
+#rv2 .rv2-live i{width:6px;height:6px;border-radius:50%;background:var(--g600);
+  box-shadow:0 0 0 3px color-mix(in oklch,var(--g600) 18%,transparent)}
+#rv2 .rv2-btn{height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--n200);
+  background:var(--n50);color:var(--n500);font-size:12px;cursor:pointer;font-family:inherit;
+  display:inline-flex;align-items:center;gap:6px;transition:border-color .15s,color .15s}
+#rv2 .rv2-btn:hover{border-color:var(--navy-700);color:var(--navy-700)}
+#rv2 .rv2-btn svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.9;
+  stroke-linecap:round;stroke-linejoin:round}
+
+/* ── KPI 条 ── */
+#rv2 .rv2-kpis{flex:0 0 auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+#rv2 .kpi{position:relative;overflow:hidden;padding:9px 12px 11px;cursor:pointer;
+  background:var(--n50);border:1px solid var(--n200);border-radius:12px;
+  box-shadow:0 1px 2px rgba(16,24,40,.05);transition:border-color .15s}
+#rv2 .kpi:hover{border-color:var(--navy-700)}
+#rv2 .kpi .lb{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:500;color:var(--n500);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#rv2 .kpi .lb .ic{width:16px;height:16px;flex:0 0 16px;border-radius:5px;display:grid;place-items:center}
+#rv2 .kpi .lb .ic svg{width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:2;
+  stroke-linecap:round;stroke-linejoin:round}
+#rv2 .kpi .vv{display:flex;align-items:baseline;gap:3px;margin-top:3px}
+#rv2 .kpi .vv .n{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:24px;font-weight:600;
+  line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums;color:var(--n900)}
+#rv2 .kpi .vv .u{font-size:11.5px;font-weight:500;color:var(--n500)}
+#rv2 .kpi .sb{margin-top:2px;font-size:10.5px;color:var(--n500);white-space:nowrap;overflow:hidden;
+  text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+#rv2 .kpi .bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--n100)}
+#rv2 .kpi .bar i{display:block;height:100%;border-radius:0 2px 2px 0}
+
+/* ── 栅格 ── */
+#rv2 .rv2-grid{flex:1;min-height:0;display:grid;gap:10px;
+  grid-template-columns:repeat(12,minmax(0,1fr));
+  grid-template-rows:minmax(140px,1fr) minmax(140px,1fr) minmax(170px,1.55fr);
+  grid-template-areas:
+    "cat cat cat cat cat cat cat on on on on on"
+    "cab cab cab cab cab cab cab chk chk chk chk chk"
+    "proj proj proj proj proj proj proj own own own own own"}
+#rv2 #rv2Cat{grid-area:cat}
+#rv2 #rv2On{grid-area:on}
+#rv2 #rv2Cab{grid-area:cab}
+#rv2 #rv2Chk{grid-area:chk}
+#rv2 #rv2Proj{grid-area:proj}
+#rv2 #rv2Own{grid-area:own}
+
+#rv2 .card{min-height:0;min-width:0;display:flex;flex-direction:column;overflow:hidden;padding:0;
+  background:var(--n50);border:1px solid var(--n200);border-radius:12px;
+  box-shadow:0 1px 2px rgba(16,24,40,.05)}
+#rv2 .card>header{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:9px 13px 7px}
+#rv2 .card>header .eb{font-size:10.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--n500);white-space:nowrap}
+#rv2 .card>header .meta{margin-left:auto;font-size:11px;color:var(--n500);font-variant-numeric:tabular-nums;white-space:nowrap}
+#rv2 .card>header .go{font-size:11px;color:var(--n500);cursor:pointer;white-space:nowrap}
+#rv2 .card>header .go:hover{color:var(--navy-700)}
+#rv2 .card .body{flex:1;min-height:0;padding:0 13px 11px;display:flex;flex-direction:column}
+
+/* 滚动区：不加渐隐遮罩 —— 内容放得下时末行会被一起淡化，反而像「被裁掉」 */
+#rv2 .roll{flex:1;min-height:0;overflow:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:4px;
+  margin:0 -13px;padding:0 13px 6px;scrollbar-width:thin;scrollbar-color:var(--n300) transparent}
+#rv2 .roll::-webkit-scrollbar{width:7px}
+#rv2 .roll::-webkit-scrollbar-track{background:transparent}
+#rv2 .roll::-webkit-scrollbar-thumb{background:var(--n300);border-radius:4px}
+#rv2 .roll::-webkit-scrollbar-thumb:hover{background:var(--n500)}
+
+/* ── 资产构成 ── */
+#rv2 .stack{display:flex;height:10px;border-radius:99px;overflow:hidden;margin:2px 0 6px;background:var(--n100)}
+#rv2 .stack i{display:block;height:100%}
+#rv2 .brow{display:grid;grid-template-columns:132px 1fr 40px;gap:9px;align-items:center;font-size:11.5px;padding:1px 0}
+#rv2 .brow .nm{display:flex;align-items:center;gap:6px;color:var(--n500);overflow:hidden;
+  text-overflow:ellipsis;white-space:nowrap}
+#rv2 .brow .nm i{width:7px;height:7px;border-radius:2px;flex:0 0 7px}
+#rv2 .brow .tr{height:5px;border-radius:99px;background:var(--n100);overflow:hidden}
+#rv2 .brow .tr i{display:block;height:100%;border-radius:99px}
+#rv2 .brow .vv{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;font-weight:600;
+  text-align:right;color:var(--n900)}
+#rv2 .cat-sum{display:flex;align-items:center;gap:4px;margin-top:auto;padding-top:6px;font-size:10.5px;color:var(--n500)}
+#rv2 .cat-sum b{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;color:var(--n900)}
+
+/* ── 在线状态 ── */
+#rv2 .rings{flex:1;min-height:0;display:flex;align-items:center;justify-content:space-around;gap:8px}
+#rv2 .ring{display:flex;flex-direction:column;align-items:center;gap:2px}
+#rv2 .ring .dg{position:relative;width:96px;height:96px}
+#rv2 .ring .dg svg{display:block;width:96px;height:96px;transform:rotate(-90deg)}
+#rv2 .ring .dg .ctr{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:1px}
+#rv2 .ring .dg .ctr b{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:19px;font-weight:600;letter-spacing:-.02em;color:var(--n900)}
+#rv2 .ring .dg .ctr span{font-size:10px;color:var(--n500);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+#rv2 .ring .cap{font-size:11px;color:var(--n500);text-align:center}
+#rv2 .ring .cap b{color:var(--n900);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+/* .rings-note 已删（2026-11-16）：用户要求去掉「监控口径 = PVE 受控机器 · 台账口径 = 资源台账 status」这行说明。
+   `.rings` 自身 flex:1 + 居中，删掉说明后不留空。 */
+
+/* ── 机房机柜 ── */
+#rv2 .room{display:grid;grid-template-columns:118px 1fr 96px;gap:10px;align-items:center;font-size:11.5px;padding:2px 0}
+#rv2 .room .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--n500)}
+#rv2 .room .cabs{display:flex;flex-wrap:wrap;gap:3px}
+#rv2 .room .cabs i{width:9px;height:9px;border-radius:2px;background:var(--n200)}
+#rv2 .room .cabs i.u{background:color-mix(in oklch,var(--navy-700) 62%,transparent)}
+#rv2 .room .cabs em{font-style:normal;font-size:10px;color:var(--n500);align-self:center}
+#rv2 .room .mt{text-align:right;font-size:10.5px;color:var(--n500);font-variant-numeric:tabular-nums}
+#rv2 .room .mt b{color:var(--n500);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+/* ── 数据体检 ── */
+#rv2 .todo{display:grid;grid-template-columns:3px 1fr auto;gap:9px;align-items:center;
+  padding:4px 8px;border-radius:8px;background:var(--n100);cursor:pointer;transition:background .14s}
+#rv2 .todo:hover{background:color-mix(in oklch,var(--navy-700) 8%,transparent)}
+#rv2 .todo .bl{width:3px;height:20px;border-radius:2px;background:var(--a600)}
+#rv2 .todo.bad .bl{background:var(--r600)}
+#rv2 .todo .tt{font-size:12px;color:var(--n900);line-height:1.35;display:flex;align-items:baseline;
+  gap:6px;min-width:0}
+#rv2 .todo .tt b{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-weight:600}
+#rv2 .todo .tt em{font-style:normal;color:var(--n500);font-size:10.5px;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;flex:0 1 auto}
+#rv2 .todo .arw{color:var(--n500);font-size:13px}
+#rv2 .okchip{display:flex;align-items:center;gap:8px;padding:10px 12px;border-radius:9px;
+  background:color-mix(in oklch,var(--g600) 10%,transparent);color:var(--g600);font-size:12px;font-weight:600}
+
+/* ── 项目分布 ── */
+#rv2 .prow{display:grid;grid-template-columns:1fr auto;gap:0 8px;font-size:11.5px;padding:1px 0}
+#rv2 .prow .nm{display:flex;align-items:center;gap:6px;overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;color:var(--n500)}
+#rv2 .prow .nm .hc{font-size:9.5px;padding:1px 5px;border-radius:4px;flex:0 0 auto}
+#rv2 .prow .vv{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;color:var(--n500);font-variant-numeric:tabular-nums}
+#rv2 .prow .tr{grid-column:1/-1;height:5px;background:transparent}
+#rv2 .prow .tr>i{display:flex;height:5px;border-radius:99px;overflow:hidden;background:var(--n100)}
+#rv2 .prow .tr b{display:block;height:100%}
+
+/* ── 负责人分布 ── */
+#rv2 .orow{display:grid;grid-template-columns:118px 1fr 34px;gap:8px;align-items:center;font-size:11.5px;padding:1px 0}
+#rv2 .orow .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--n500)}
+#rv2 .orow .tr{height:5px;border-radius:99px;background:var(--n100);overflow:hidden}
+#rv2 .orow .tr i{display:block;height:100%;border-radius:99px;background:var(--navy-700)}
+#rv2 .orow .vv{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;text-align:right;color:var(--n900)}
+#rv2 .empty{padding:14px 2px;font-size:11.5px;color:var(--n500)}
+
+@media (prefers-reduced-motion: reduce){#rv2 *{transition:none !important}}
+
+/* ── 首帧骨架占位（noflash 2026-11-16）────────────────────────────────────────
+   ⛔ 只在 .rc-root.rc-ov2 提前挂上、真实数据未到时显示；render() 落地会整块 innerHTML 重写。
+   目的：隐藏原生 .rc-head 后不留 200ms+ 白屏，且与真实卡等高 ⇒ 无二次跳动。 */
+#rv2 .rv2-skel{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px}
+#rv2 .ph-top{flex:0 0 auto;display:flex;align-items:center;height:30px;min-height:30px}
+#rv2 .ph-top>span{display:block;width:168px;height:13px;border-radius:4px;background:var(--n200)}
+#rv2 .kpi.ph{cursor:default;pointer-events:none;min-height:82px}
+#rv2 .kpi.ph>span{display:block;border-radius:4px;background:var(--n200)}
+#rv2 .kpi.ph .p-lb{width:52%;height:9px;margin-top:2px}
+#rv2 .kpi.ph .p-v{width:40%;height:21px;margin-top:10px;border-radius:5px}
+#rv2 .kpi.ph .p-s{width:76%;height:8px;margin-top:10px}
+#rv2 .card.ph{pointer-events:none}
+#rv2 .card.ph::before{content:'';display:block;width:86px;height:10px;border-radius:4px;
+  background:var(--n200);margin:13px 0 0 13px}
+#rv2 .card.ph::after{content:'';display:block;width:52%;height:8px;border-radius:4px;
+  background:var(--n200);margin:9px 0 0 13px}
+@media (prefers-reduced-motion:no-preference){
+  #rv2 .kpi.ph>span,#rv2 .ph-top>span,#rv2 .card.ph::before,#rv2 .card.ph::after{
+    animation:rv2shim 1.25s ease-in-out infinite}
+}
+@keyframes rv2shim{0%,100%{opacity:1}50%{opacity:.45}}
+/* [[RES-OV2-CSS-END]] */
 </style>
 </head>
 <body>
@@ -2168,6 +2356,369 @@ req('/api/auth/me').then(function(d){
   var m1 = document.getElementById('rcMain');
   if (m1) m1.innerHTML='<div class="rc-empty-box">鉴权失败，请刷新</div>';
 });
+/* [[RES-OV2-JS-BEGIN]] */
+/* ══ RES-OV2 2026-11-16 · 资源总览 v2（与「监控总览 v2」同一套设计语言）══════════
+ * 注入位置：本页主 IIFE 内部（末尾），因此可直接读 RES/PHY/MACHINES/CABINETS/OPTS/PROJECT_SUMMARY
+ *           —— 注意这些是 `var` 作用域变量，放外面（另起 <script>）取不到，window.RES 恒 undefined。
+ * 接管方式：纯包装，不改任何原生函数体
+ *   · 包装 render()      → 按当前页签给 .rc-root 加/去 `rc-ov2` 开关类
+ *   · 包装 renderBody()  → overview 页签用 v2 渲染，其余 5 个页签原样走原生分支
+ * 回滚：还原 admin-options.html 单文件即可（原生函数一行未动）。
+ * ══════════════════════════════════════════════════════════════════════════ */
+var OV2_ON = true;
+
+function ov2pct(n, d) { return d ? Math.round(n * 100 / d) : 0; }
+function ov2ic(path, c) {
+  return '<span class="ic" style="background:color-mix(in oklch,' + c + ' 14%,transparent);color:' + c +
+    '"><svg viewBox="0 0 24 24">' + path + '</svg></span>';
+}
+function ov2hhmmss() {
+  var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
+  return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds());
+}
+var OV2_ICO_BELL = '<path d="M18 15V10a6 6 0 1 0-12 0v5l-2 3h16z"/><path d="M10 21h4"/>';
+
+/* ── 口径（逐项照抄原生 renderOverview，便于对账） ── */
+function ov2Calc() {
+  var PS = (PROJECT_SUMMARY && PROJECT_SUMMARY.data) || {};
+  var gm = PS.global || {};
+  var excl = OPTS.machine_exclude || [];
+
+  var resTot = RES.length, resOn = RES.filter(function (r) { return isOn(r.status); }).length;
+  var resOff = resTot - resOn, resPct = ov2pct(resOn, resTot);
+
+  var phyTot = PHY.length;
+  var typeCnt = function (t) { return PHY.filter(function (p) { return p.machine_type === t; }).length; };
+  var phyPlaced = PHY.filter(function (r) { return r.cabinet_id; }).length;
+  var phyUnplaced = phyTot - phyPlaced, upPct = ov2pct(phyPlaced, phyTot);
+
+  /* 机房聚合：CABINETS 房间 + PHY 已上架设备按房间归集 */
+  var cabById = {};
+  (CABINETS || []).forEach(function (cb) { cabById[cb.id] = cb; });
+  var rooms = {}, roomOrder = [];
+  (CABINETS || []).forEach(function (cb) {
+    var rn = cb.room_name || '—';
+    if (!rooms[rn]) { rooms[rn] = { cabs: 0, devs: 0 }; roomOrder.push(rn); }
+    rooms[rn].cabs++;
+  });
+  PHY.forEach(function (p) {
+    if (p.cabinet_id && cabById[p.cabinet_id]) {
+      var rn = cabById[p.cabinet_id].room_name || '—';
+      if (!rooms[rn]) { rooms[rn] = { cabs: 0, devs: 0 }; roomOrder.push(rn); }
+      rooms[rn].devs++;
+    }
+  });
+
+  /* 监控机器未录入台账（machine_id 被资源或硬件任一关联即算已录） */
+  var linked = {};
+  RES.forEach(function (r) { if (r.machine_id != null) linked[r.machine_id] = 1; });
+  PHY.forEach(function (r) { if (r.machine_id != null) linked[r.machine_id] = 1; });
+  var mUnlinked = 0;
+  (MACHINES || []).forEach(function (mc) {
+    if (excl.indexOf(mc.id) < 0 && !linked[mc.id]) mUnlinked++;
+  });
+  var machTot = (MACHINES || []).length;
+  var offMach = (MACHINES || []).filter(function (x) { return !isOn(x.online_status); });
+  var machOn = machTot - offMach.length, machOff = offMach.length;
+  var tplOff = offMach.filter(function (x) { return /template|模板/i.test(x.name || ''); }).length;
+  var offRes = RES.filter(function (r) { return !isOn(r.status); });
+
+  var projCount = (gm.project_count != null) ? gm.project_count : (OPTS.projects || []).length;
+  var cfgCount = gm.configured_project_count || 0;
+  var ownerCount = (OPTS.owners || []).length;
+  var projs = (PS.projects || []).slice().sort(function (a, b) { return (b.resource_count || 0) - (a.resource_count || 0); });
+  var maxP = projs.length ? projs[0] : null;
+  var ownerAssigned = RES.filter(function (r) { return (r.owner || '').trim(); }).length;
+  var todoN = (mUnlinked ? 1 : 0) + (machOff ? 1 : 0) + (offRes.length ? 1 : 0) + ((gm.architecture_missing || 0) ? 1 : 0);
+
+  return {
+    PS: PS, gm: gm, resTot: resTot, resOn: resOn, resOff: resOff, resPct: resPct,
+    phyTot: phyTot, typeCnt: typeCnt, phyPlaced: phyPlaced, phyUnplaced: phyUnplaced, upPct: upPct,
+    rooms: rooms, roomOrder: roomOrder, roomN: roomOrder.length, cabN: (CABINETS || []).length,
+    mUnlinked: mUnlinked, machTot: machTot, machOn: machOn, machOff: machOff, tplOff: tplOff, offRes: offRes,
+    projCount: projCount, cfgCount: cfgCount, ownerCount: ownerCount, projs: projs, maxP: maxP,
+    ownerAssigned: ownerAssigned, todoN: todoN
+  };
+}
+
+/* ── KPI 条 ── */
+function ov2Kpis(d) {
+  var rows = [
+    { c: 'var(--navy-800)', k: IC.db, lb: '资源台账', n: d.resTot, u: '台',
+      sb: '在线 ' + d.resOn + ' · 离线 ' + d.resOff + ' · 在线率 ' + d.resPct + '%', w: d.resPct, jump: 'resources' },
+    { c: 'var(--g600)', k: IC.host, lb: '硬件台账', n: d.phyTot, u: '台',
+      sb: '服务器 ' + d.typeCnt('服务器 / 物理机') + ' · 网络 ' + d.typeCnt('网络设备') + ' · 存储 ' + d.typeCnt('存储'),
+      w: d.upPct, jump: 'physical' },
+    { c: 'var(--g600)', k: IC.building, lb: '机房 / 机柜', n: d.roomN, u: '间',
+      sb: d.cabN + ' 柜 · 上架 ' + d.phyPlaced + '/' + d.phyTot + '（' + d.upPct + '%）', w: d.upPct, jump: 'cabinets' },
+    { c: 'var(--a600)', k: IC.folder, lb: '项目', n: d.projCount, u: '个',
+      sb: '已配置 ' + d.cfgCount + ' · 最大 ' + (d.maxP ? esc(d.maxP.name) + ' ' + d.maxP.resource_count + ' 台' : '—'),
+      w: ov2pct(d.cfgCount, d.projCount || 1), jump: 'proj' },
+    { c: 'var(--navy-700)', k: IC.user, lb: '负责人', n: d.ownerCount, u: '位',
+      sb: '覆盖 ' + d.ownerAssigned + ' 台已指派资源', w: ov2pct(d.ownerAssigned, d.resTot || 1), jump: 'owner' },
+    { c: 'var(--r600)', k: OV2_ICO_BELL, lb: '待处理', n: d.todoN, u: '项',
+      sb: '未录入 ' + d.mUnlinked + ' · 离线 ' + d.machOff + ' · 架构待补 ' + (d.gm.architecture_missing || 0),
+      w: Math.min(100, d.mUnlinked + d.machOff + d.offRes.length), jump: '' }
+  ];
+  return '<div class="rv2-kpis">' + rows.map(function (r) {
+    return '<div class="kpi"' + (r.jump ? ' data-jump="' + r.jump + '" title="点击进入"' : '') + '>' +
+      '<div class="lb">' + ov2ic(r.k, r.c) + '<span>' + r.lb + '</span></div>' +
+      '<div class="vv"><span class="n">' + r.n + '</span><span class="u">' + r.u + '</span></div>' +
+      '<div class="sb">' + (r.sb || '&nbsp;') + '</div>' +
+      '<div class="bar"><i style="width:' + Math.max(2, Math.min(100, r.w || 0)) + '%;background:' + r.c + '"></i></div>' +
+      '</div>';
+  }).join('') + '</div>';
+}
+
+/* ── 资产构成（硬件台账口径） ── */
+function ov2Cat(d) {
+  var TD = {};
+  PHY.forEach(function (p) { var k = p.machine_type || '未分类'; TD[k] = (TD[k] || 0) + 1; });
+  var TC = {
+    '服务器 / 物理机': 'var(--navy-700)', '网络设备': 'var(--g600)',
+    '存储': 'var(--a600)', '未分类': 'var(--r600)'
+  };
+  var ks = Object.keys(TD).sort(function (a, b) { return TD[b] - TD[a]; });
+  var stack = ks.map(function (k) {
+    return '<i style="width:' + ov2pct(TD[k], d.phyTot) + '%;background:' + (TC[k] || 'var(--navy-700)') +
+      '" title="' + esc(k) + ' ' + TD[k] + '"></i>';
+  }).join('');
+  var rows = ks.map(function (k) {
+    var c = TC[k] || 'var(--navy-700)';
+    return '<div class="brow"><span class="nm"><i style="background:' + c + '"></i>' + esc(k) + '</span>' +
+      '<span class="tr"><i style="width:' + Math.max(2, ov2pct(TD[k], d.phyTot)) + '%;background:' + c + '"></i></span>' +
+      '<span class="vv">' + TD[k] + '</span></div>';
+  }).join('') || '<div class="empty">暂无硬件数据</div>';
+  var sum = '硬件台账共 <b style="margin:0 3px">' + d.phyTot + '</b> 台' +
+    (d.phyUnplaced > 0 ? ' · 未上架 <b style="margin:0 3px;color:var(--a600)">' + d.phyUnplaced + '</b> 台'
+                       : ' · 全部已上架');
+  return '<section class="card" id="rv2Cat">' +
+    '<header><span class="eb">资产构成 · 硬件台账口径</span>' +
+    '<span class="meta">' + d.phyTot + ' 台 · ' + ks.length + ' 类</span>' +
+    '<span class="go" data-jump="physical">查看台账 →</span></header>' +
+    '<div class="body"><div class="stack">' + stack + '</div>' +
+    '<div class="roll">' + rows + '</div>' +
+    '<div class="cat-sum">' + sum + '</div></div></section>';
+}
+
+/* ── 在线状态（双环，两套口径不混算） ── */
+function ov2On(d) {
+  function ring(on, tot, color, cap) {
+    var R = 40, C = 2 * Math.PI * R, p = tot ? on / tot : 0;
+    return '<div class="ring"><div class="dg"><svg viewBox="0 0 96 96">' +
+      '<circle cx="48" cy="48" r="' + R + '" fill="none" stroke="var(--n200)" stroke-width="9"/>' +
+      '<circle cx="48" cy="48" r="' + R + '" fill="none" stroke="' + color + '" stroke-width="9" ' +
+      'stroke-linecap="round" stroke-dasharray="' + (C * p).toFixed(1) + ' ' + C.toFixed(1) + '"/></svg>' +
+      '<div class="ctr"><b>' + ov2pct(on, tot) + '%</b><span>' + on + '/' + tot + '</span></div></div>' +
+      '<span class="cap">' + cap + '<b> ' + on + '/' + tot + '</b></span></div>';
+  }
+  return '<section class="card" id="rv2On">' +
+    '<header><span class="eb">在线状态</span><span class="meta">两套口径分算</span></header>' +
+    '<div class="body"><div class="rings">' +
+    ring(d.machOn, d.machTot, 'var(--g600)', '监控设备') +
+    ring(d.resOn, d.resTot, 'var(--navy-700)', '台账资源') +
+    '</div></div></section>';
+}
+
+/* ── 机房机柜 ── */
+function ov2Cab(d) {
+  var ks = d.roomOrder.slice().sort(function (a, b) { return d.rooms[b].cabs - d.rooms[a].cabs; });
+  var rows = ks.map(function (rn) {
+    var rm = d.rooms[rn], icons = '';
+    var show = Math.min(rm.cabs, 40);
+    for (var i = 0; i < show; i++) icons += '<i class="' + (i < Math.min(rm.devs, show) ? 'u' : '') + '"></i>';
+    if (rm.cabs > show) icons += '<em>+' + (rm.cabs - show) + '</em>';
+    return '<div class="room"><span class="nm" title="' + esc(rn) + '">' + esc(rn) + '</span>' +
+      '<span class="cabs">' + icons + '</span>' +
+      '<span class="mt"><b>' + rm.cabs + '</b> 柜 · <b>' + rm.devs + '</b> 台</span></div>';
+  }).join('') || '<div class="empty">无机房数据</div>';
+  return '<section class="card" id="rv2Cab">' +
+    '<header><span class="eb">机房机柜概览</span><span class="meta">' + ks.length + ' 个机房 · ' + d.cabN + ' 机柜</span>' +
+    '<span class="go" data-jump="cabinets">进入机房机柜 →</span></header>' +
+    '<div class="body"><div class="roll">' + rows + '</div></div></section>';
+}
+
+/* ── 数据体检 ── */
+function ov2Chk(d) {
+  var items = [];
+  if (d.mUnlinked > 0) items.push({ bad: true, t: '<b>' + d.mUnlinked + '</b> 台监控机器未录入台账', s: '监控在采、台账里没有对应记录', jump: 'resources' });
+  if (d.machOff > 0) items.push({ bad: false, t: '<b>' + d.machOff + '</b> 台监控设备离线' + (d.tplOff > 0 ? '（' + d.tplOff + ' 台为模板机）' : ''), s: '按监控口径统计，非台账状态', jump: 'monitor' });
+  if (d.offRes.length > 0) items.push({ bad: false, t: '<b>' + d.offRes.length + '</b> 台资源离线：' + esc(d.offRes.slice(0, 2).map(function (r) { return r.name; }).join('、')) + (d.offRes.length > 2 ? ' 等' : ''), s: '按资源台账 status 统计', jump: 'resources' });
+  if ((d.gm.architecture_missing || 0) > 0) items.push({ bad: false, t: '<b>' + d.gm.architecture_missing + '</b> 台资源架构待补录', s: '影响按架构检索与统计', jump: 'resources' });
+  var body = items.length ? items.map(function (x) {
+    return '<div class="todo' + (x.bad ? ' bad' : '') + '"' + (x.jump ? ' data-jump="' + x.jump + '"' : '') + '>' +
+      '<span class="bl"></span><span class="tt">' + x.t + '<em>' + x.s + '</em></span><span class="arw">→</span></div>';
+  }).join('') : '<div class="okchip">✓ 数据健康 · 无待处理事项</div>';
+  return '<section class="card" id="rv2Chk">' +
+    '<header><span class="eb">数据体检</span><span class="meta">' + (items.length ? items.length + ' 项待办' : '全部正常') + '</span></header>' +
+    '<div class="body"><div class="roll">' + body + '</div></div></section>';
+}
+
+/* ── 项目分布（虚机 / 硬件 分段条） ── */
+function ov2Proj(d) {
+  var list = d.projs.slice(0, 8);
+  var maxR = list.length ? Math.max.apply(null, list.map(function (p) { return p.resource_count || 0; })) : 1;
+  var rows = list.map(function (p) {
+    var tot = p.resource_count || 0, vm = p.vm_count || 0, hw = p.hardware_count || 0;
+    var wVm = tot ? vm / tot * 100 : 0, wHw = tot ? hw / tot * 100 : 0;
+    var hc = p.health === 'healthy'
+      ? '<span class="hc" style="color:var(--g600);background:color-mix(in oklch,var(--g600) 14%,transparent)">健康</span>'
+      : '<span class="hc" style="color:var(--a600);background:color-mix(in oklch,var(--a600) 16%,transparent)">关注</span>';
+    return '<div class="prow"><span class="nm">' + esc(p.name) + hc + '</span>' +
+      '<span class="vv">' + tot + ' 台 · 虚机 ' + vm + ' / 硬件 ' + hw + '</span>' +
+      '<span class="tr"><i style="width:' + (tot ? Math.max(3, Math.round(tot / maxR * 100)) : 0) + '%">' +
+      '<b style="width:' + wVm + '%;background:var(--navy-700)"></b>' +
+      '<b style="width:' + wHw + '%;background:var(--g600)"></b></i></span></div>';
+  }).join('') || '<div class="empty">无项目数据</div>';
+  var meta = 'Top ' + list.length + ' / ' + d.projs.length + ' · 共 ' + (d.gm.resource_total || 0) + ' 台资源';
+  return '<section class="card" id="rv2Proj">' +
+    '<header><span class="eb">项目分布</span><span class="meta">' + meta + '</span>' +
+    '<span class="go" data-jump="proj">项目管理 →</span></header>' +
+    '<div class="body"><div class="roll">' + rows + '</div></div></section>';
+}
+
+/* ── 负责人分布（资源 + 硬件 合并计） ── */
+function ov2Own(d) {
+  var m = {}, all = RES.concat(PHY);
+  all.forEach(function (r) {
+    var o = (r.owner || '').trim();
+    if (o) m[o] = (m[o] || 0) + 1;
+  });
+  var ks = Object.keys(m).sort(function (a, b) { return m[b] - m[a]; });
+  var maxV = ks.length ? m[ks[0]] : 1;
+  var total = all.filter(function (r) { return (r.owner || '').trim(); }).length;
+  var rows = ks.map(function (k) {
+    return '<div class="orow"><span class="nm" title="' + esc(k) + '">' + esc(k) + '</span>' +
+      '<span class="tr"><i style="width:' + Math.max(2, Math.round(m[k] / maxV * 100)) + '%"></i></span>' +
+      '<span class="vv">' + m[k] + '</span></div>';
+  }).join('') || '<div class="empty">暂无指派记录</div>';
+  return '<section class="card" id="rv2Own">' +
+    '<header><span class="eb">负责人分布</span>' +
+    '<span class="meta">' + ks.length + ' 位已指派 · 共 ' + total + ' 台</span></header>' +
+    '<div class="body"><div class="roll">' + rows + '</div></div></section>';
+}
+
+/* ── 总装 ── */
+function ov2Render() {
+  var box = document.getElementById('rcBody');
+  if (!box) return;
+  var d;
+  try { d = ov2Calc(); } catch (e) {
+    console.warn('[RES-OV2] 计算失败，回退原生总览', e);
+    box.innerHTML = '<div class="rc-empty-box">资源总览渲染失败，请刷新</div>';
+    return;
+  }
+  box.innerHTML = '<div id="rv2">' +
+    '<div class="rv2-top"><h2>资源总览</h2>' +
+      '<span class="sub">' + (d.resTot + d.phyTot) + ' 项资产 · ' + d.projCount + ' 个项目 · ' + d.ownerCount + ' 位负责人</span>' +
+      '<span class="sep"></span>' +
+      '<span class="rv2-live"><i></i>数据更新于 ' + ov2hhmmss() + '</span>' +
+      '<span class="sp"></span>' +
+      '<button class="rv2-btn" data-ov2="reload" title="重新拉取资产数据">' +
+        '<svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3-6.7"/><path d="M21 3v6h-6"/></svg>刷新</button>' +
+    '</div>' +
+    ov2Kpis(d) +
+    '<div class="rv2-grid">' + ov2Cat(d) + ov2On(d) + ov2Cab(d) + ov2Chk(d) + ov2Proj(d) + ov2Own(d) + '</div>' +
+    '</div>';
+}
+
+/* ── 接管：包装 render / renderBody（原生函数体一行未改） ── */
+(function ov2Patch() {
+  /* ── 首帧骨架：预垫一层与 v2 同构的占位，避免隐藏 .rc-head 后白 200ms+ ──
+     ⛔ 只在 #rcMain 还空着时垫（原生静态页里它就是空 div）；渲染落地时整块 innerHTML 重写。 */
+  function ov2Skel() {
+    var m = document.getElementById('rcMain');
+    if (!m || m.firstElementChild) return;
+    var one = '<div class="kpi ph"><span class="p-lb"></span><span class="p-v"></span><span class="p-s"></span></div>';
+    var ks = ''; for (var i = 0; i < 6; i++) ks += one;
+    /* ⛔ 骨架卡要按真实 grid-area 摆位，否则自动排布会挤成一行 */
+    var areas = ['cat', 'on', 'cab', 'chk', 'proj', 'own'], cs = '';
+    for (var j = 0; j < areas.length; j++) cs += '<section class="card ph" style="grid-area:' + areas[j] + '"></section>';
+    m.innerHTML = '<div id="rv2" class="rv2-skel">' +
+      '<div class="rv2-top ph-top"><span></span></div>' +
+      '<div class="rv2-kpis">' + ks + '</div>' +
+      '<div class="rv2-grid">' + cs + '</div>' +
+      '</div>';
+  }
+  function ov2DropSkel() {
+    try {
+      var s = document.querySelector('#rcMain .rv2-skel');
+      if (s && s.parentNode) s.parentNode.removeChild(s);
+    } catch (e) { }
+  }
+
+  var _render = render;
+  render = function () {
+    var root = document.querySelector('.rc-root');
+    if (root) {
+      if (_tab === 'overview' && OV2_ON) root.classList.add('rc-ov2');
+      else { root.classList.remove('rc-ov2'); ov2DropSkel(); }
+    }
+    return _render.apply(this, arguments);
+  };
+
+  var _renderBody = renderBody;
+  renderBody = function () {
+    if (_tab === 'overview' && OV2_ON) { ov2Render(); return; }
+    return _renderBody.apply(this, arguments);
+  };
+
+  /* 刷新按钮：重新拉 5 个接口后整页重渲染（不 location.reload，避免丢 SPA 状态） */
+  document.addEventListener('click', function (e) {
+    var t = e.target && e.target.closest && e.target.closest('[data-ov2]');
+    if (!t || t.getAttribute('data-ov2') !== 'reload') return;
+    if (t.getAttribute('data-busy')) return;
+    t.setAttribute('data-busy', '1');
+    t.textContent = '刷新中…';
+    load().then(function () {
+      if (typeof DEAD !== 'undefined' && DEAD) return;
+      if (window.__RC_SET_COUNTS__) window.__RC_SET_COUNTS__(cnts());
+      render();
+      toast('已刷新', 'ok');
+    }).catch(function () { toast('刷新失败', 'err'); });
+  });
+
+  /* 逃生阀：?ov=0 或 localStorage['resOv2']='off' 强制回原生总览（排障用） */
+  try {
+    var off = /[?&]ov=0/.test(location.search) || localStorage.getItem('resOv2') === 'off';
+    if (off) OV2_ON = false;
+  } catch (e) { }
+
+  /* ══ noflash：首帧前同步接管（2026-11-16）═══════════════════════════════════
+     ⛔ 注入器是 `root.innerHTML = <style>+body` 之后**同步** append <script>，两者同一个 task
+        ⇒ 本段执行时 .rc-root 已在 DOM、浏览器还没绘制。所以这里不加 rAF/定时器，直接同步挂类，
+          原生 .rc-head 从"出生"起就是 display:none（实测 0 帧暴露）。
+     ⛔ 改动前只在包装的 render() 里挂类，而 render() 要等 /api/auth/me + load() 两跳回来
+        ⇒ 原生标题块实测露出 747ms→993ms（4 帧 ~246ms）。 */
+  (function ov2Arm() {
+    if (!OV2_ON) return;
+    /* 本页首个页签：默认 overview；从侧栏直接跳别的页签时，外层会先写 window.__RC_TAB__ */
+    var t0 = window.__RC_TAB__ || 'overview';
+    if (t0 !== 'overview') return;
+    var root = document.querySelector('.rc-root');
+    if (!root) return;
+    root.classList.add('rc-ov2');
+    ov2Skel();
+    /* 空壳自愈：8s 还没渲染出 #rv2（鉴权失败/接口挂/load 卡住）⇒ 摘掉开关类回原生骨架，
+       绝不把页面停在"什么都没有"的状态。⛔ 只在 #rcMain 里还是我们的骨架时才清空，
+       否则会把用户已经切过去的 resources 等页签内容误清。 */
+    setTimeout(function () {
+      try {
+        if (typeof DEAD !== 'undefined' && DEAD) return;
+        if (document.getElementById('rv2') && !document.querySelector('#rcMain .rv2-skel')) return;
+        var r = document.querySelector('.rc-root');
+        if (r) r.classList.remove('rc-ov2');
+        ov2DropSkel();
+      } catch (e) { }
+    }, 8000);
+  })();
+
+  window.__RESOV2__ = {
+    on: function () { OV2_ON = true; render(); },
+    off: function () { OV2_ON = false; render(); }
+  };
+})();
+/* [[RES-OV2-JS-END]] */
 })();
 </script>
 </body>

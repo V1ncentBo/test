@@ -1212,3 +1212,684 @@ html[data-mc-dg-ok] .main-area .deploy-guide > section.guide-section{display:non
   box-shadow: 0 4px 14px rgba(16,24,40,.08);
 }
 [data-theme="dark"] .mc-screen-entry:hover { box-shadow: 0 4px 14px rgba(0,0,0,.45); }
+
+/* ===========================================================
+   CARDNAV-20261116 · A 版「卡片分组」左侧栏移植到 V1
+   ------------------------------------------------------------
+   设计来源：V3 的 A 版样机 + `_navpreview/index.html` 移植测试页（用户选定）
+   原则：
+     ① 纯 CSS，不改 mc-custom.js（Vue 重渲染会冲掉 JS 注入的包裹层）
+     ② 颜色仍 100% 走 V1 既有 oklch token
+     ③ 二级项常驻展开（对齐测试页形态：21 项全可见）
+   结构现实：V1 的 `.nav-group` 内部是**平铺**的
+     [分组标题][监控中心][8 个 mc-sub][资源管理][8 个 rc-sub]
+     没有「监控中心块」「资源管理块」这样的包裹元素 ⇒ 无法各自独立成卡
+     （硬要 4 张卡就必须注入包裹层，Vue 重渲染会把它冲掉）
+     所以做成「1 张大卡（监控视图，内含 2 个小标题）+ 2 张小卡」
+   卡片数量徽标：用纯 CSS 计数器，`counter-increment` 落在条目上、
+     徽标画在卡片 `::after` 上 —— 不需要 JS 统计，权限裁剪后数字也自动正确
+   =========================================================== */
+
+/* ── 侧栏底板：面板色，让白卡片浮起来 ── */
+.sidebar {
+  width: 250px !important;
+  min-width: 250px !important;
+  flex: 0 0 250px !important;
+  background: var(--surface-default, oklch(98% .005 240));
+  border-right: 1px solid var(--border-subtle);
+}
+.sidebar-brand {
+  background: transparent;
+  padding: 0 14px;
+  gap: 9px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.sidebar-brand .brand-text {
+  font-size: 13.5px;
+  font-weight: 600;
+  letter-spacing: .01em;
+  color: var(--text-primary);
+}
+
+/* ── 导航容器 ── */
+.sidebar-nav {
+  padding: 10px 9px 8px !important;
+  display: flex !important;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--surface-default, oklch(98% .005 240));
+  overflow-y: auto !important;
+  min-height: 0 !important;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-default) transparent;
+}
+.sidebar-nav::-webkit-scrollbar { width: 6px; }
+.sidebar-nav::-webkit-scrollbar-track { background: transparent; }
+.sidebar-nav::-webkit-scrollbar-thumb { background: var(--border-default); border-radius: 3px; }
+
+/* ── 卡片 = .nav-group ── */
+.sidebar .nav-group {
+  position: relative;
+  counter-reset: nvc;
+  flex: 0 0 auto;
+  gap: 0;
+  margin: 0;
+  padding: 5px;
+  background: var(--surface-raised, #fff);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg, 14px);
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .05);
+}
+[data-theme="dark"] .sidebar .nav-group { box-shadow: 0 1px 2px rgba(0, 0, 0, .35); }
+
+/* 仅「真条目」计数：父级/子级标题不算，display:none 的也不会被计（CSS 规范） */
+.sidebar .nav-group > .nav-item:not(.mc-parent):not(.res-sub) { counter-increment: nvc; }
+
+/* 数量徽标（画在卡片右上角，内容来自计数器） */
+.sidebar .nav-group::after {
+  content: counter(nvc);
+  position: absolute;
+  top: 5px;
+  right: 9px;
+  min-width: 18px;
+  padding: 0 5px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-tertiary);
+  background: var(--surface-default, oklch(98% .005 240));
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+  pointer-events: none;
+}
+
+/* ── 卡片标题 = .nav-group-title ── */
+.sidebar .nav-group-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  padding: 4px 8px 5px;
+  font-size: 10.5px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--text-tertiary);
+  white-space: nowrap;
+}
+
+/* ── 二级标题 = 监控中心 / 资源管理（不再是可点的父级） ── */
+.sidebar .nav-item.mc-parent,
+.sidebar .nav-item.res-sub {
+  height: auto;
+  min-height: 24px;
+  margin: 5px 0 1px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  color: var(--text-secondary);
+  cursor: default;
+  background: none !important;
+  box-shadow: none !important;
+}
+.sidebar .nav-group-title + .nav-item.mc-parent,
+.sidebar .nav-group-title + .nav-item.res-sub { margin-top: 1px; }
+.sidebar .nav-item.mc-parent .nav-icon,
+.sidebar .nav-item.res-sub .nav-icon { display: none !important; }
+.sidebar .nav-item.mc-parent .rc-arrow,
+.sidebar .nav-item.res-sub .rc-arrow { display: none !important; }
+.sidebar .nav-item.mc-parent .nav-label,
+.sidebar .nav-item.res-sub .nav-label { font-weight: 600; letter-spacing: .06em; }
+.sidebar .nav-item.mc-parent:hover,
+.sidebar .nav-item.res-sub:hover { background: none !important; color: var(--text-secondary); }
+.sidebar .nav-item.mc-parent.active,
+.sidebar .nav-item.res-sub.active { color: var(--accent); }
+[data-theme="dark"] .sidebar .nav-item.mc-parent.active,
+[data-theme="dark"] .sidebar .nav-item.res-sub.active { color: oklch(76% .1 210); }
+
+/* ── 条目 ── */
+.sidebar .nav-item {
+  height: 30px;
+  min-height: 30px;
+  margin: 0;
+  padding: 0 9px;
+  border-radius: 9px;
+  gap: 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  overflow: hidden;
+  transition: background-color .16s var(--ease-out-expo, cubic-bezier(.16,1,.3,1)),
+              color .16s var(--ease-out-expo, cubic-bezier(.16,1,.3,1));
+}
+.sidebar .nav-item .nav-icon {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 17px;
+  color: inherit;
+  opacity: .9;
+}
+.sidebar .nav-item .nav-icon svg { width: 100%; height: 100%; }
+.sidebar .nav-item .nav-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: .005em;
+  color: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ── 二级项：常驻展开 + 收窄缩进（无图标，靠缩进表达层级） ── */
+.sidebar .sidebar-nav .nav-item.mc-sub,
+.sidebar .sidebar-nav .nav-item.rc-sub {
+  display: flex !important;     /* ⛔ JS 会写内联 display:flex/none，必须 !important */
+  height: 30px;
+  min-height: 30px;
+  padding: 0 9px 0 24px !important;
+}
+
+/* ── hover / 选中 ── */
+.sidebar .nav-item:hover {
+  background-color: color-mix(in oklch, var(--accent, #1B3F7A) 8%, transparent);
+  color: var(--text-primary);
+}
+.sidebar .nav-item.active:not(.mc-parent):not(.res-sub) {
+  background-color: var(--accent-subtle);
+  color: var(--accent);
+  box-shadow: inset 3px 0 0 0 var(--accent);
+}
+.sidebar .nav-item.active .nav-label { font-weight: 600; }
+[data-theme="dark"] .sidebar .nav-item.active:not(.mc-parent):not(.res-sub) {
+  color: oklch(78% .1 210);
+}
+.sidebar .nav-item.active:hover {
+  background-color: color-mix(in oklch, var(--accent-subtle) 78%, var(--accent));
+}
+
+/* ⛔ .nav-active-bar 只有 11/27 个条目有，子级全没有 ⇒ 一律隐藏，竖条走 inset 阴影 */
+.sidebar .nav-item .nav-active-bar { display: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar .nav-item { transition: none !important; }
+}
+/* ══ /CARDNAV-20261116 ══ */
+
+/* ===========================================================
+   CARDNAV2-20261116 · 侧栏拆成 4 张大卡
+   监控中心 / 资源管理 / 智能分析 / 系统 —— 每张大卡一个「小字卡头」
+   ------------------------------------------------------------
+   ⛔ 结构现实：V1 的 `.nav-group` 内部是平铺的
+       [标题][监控中心][8×mc-sub][资源管理][8×rc-sub]
+       「监控中心」「资源管理」没有包裹元素 ⇒ 无法各自成卡。
+   ⛔ 解法 = 「兄弟元素拼卡」（纯 CSS，不注入包裹层，Vue 重渲染不会丢）：
+       卡头画上圆角 + 上边框；每个条目画左右边框；末条画下圆角 + 下边框。
+       相邻条目之间不画横线，于是 8 条拼出来就是一张连续的卡。
+   ⛔ 整段挂在 `.nav-group:has(> .nav-item.mc-parent)` 下 —— 浏览器不支持
+       :has() 时本段整体失效，自动回退到 CARDNAV 的 3 卡形态（安全网）。
+   ⚠ 数量徽标：卡 A 画在 .res-sub::after（计数器此时=8，位置固定在卡头行）；
+       卡 B 只能画在 .nav-group::after（最后一个盒子），top 用固定值
+       24(卡头) + 8×30(条目) + 8(卡间距) + 4 = 276px。若将来条目数变化
+       需同步改这个数（仅影响徽标位置，不影响布局）。
+   =========================================================== */
+
+/* ── 外壳：原「监控视图」大卡退化成透明分组容器 ── */
+.sidebar .nav-group:has(> .nav-item.mc-parent) {
+  padding: 0 !important;
+  gap: 0 !important;
+  margin: 0 !important;
+  background: none !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  counter-reset: nvc;
+}
+/* 原卡头「监控视图」不再显示：它的语义已被「监控中心」接管 */
+.sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-group-title { display: none !important; }
+
+/* ── 四张卡统一：头部行高 24px、条目贴边（去掉 5px 内衬，行直接贴卡片边框） ── */
+.sidebar .nav-group { padding: 0 !important; }
+.sidebar .nav-group-title {
+  height: 24px !important;
+  min-height: 24px !important;
+  padding: 0 9px !important;
+  margin: 0 !important;
+}
+.sidebar .nav-group::after { top: 4px !important; }
+
+/* ── 卡头 = 监控中心 / 资源管理（小字 + 上圆角 + 上/左右边框） ── */
+/* ⛔ 不能给卡头 position:relative：它的 ::after 徽标必须以 .nav-group 为定位根 */
+.sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.mc-parent,
+.sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.res-sub {
+  height: 24px !important;
+  min-height: 24px !important;
+  padding: 0 9px !important;
+  margin: 0 !important;
+  border: 0 !important;
+  border-left: 1px solid var(--border-subtle) !important;
+  border-right: 1px solid var(--border-subtle) !important;
+  border-top: 1px solid var(--border-subtle) !important;
+  border-radius: 14px 14px 0 0 !important;
+  /* ⛔ 必须用 background 简写 + 高特异性：CARDNAV 的 `background:none!important` 同级别会顶掉 background-color */
+  background: var(--surface-raised, #fff) !important;
+  color: var(--text-tertiary) !important;   /* 浅色用 72%：卡头比条目更淡 */
+  cursor: default;
+  overflow: visible !important;
+}
+/* 深色下 --text-tertiary 只有 38% L，压在 15% L 的卡面上看不清 ⇒ 单独抬到 52% */
+[data-theme="dark"] .sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.mc-parent,
+[data-theme="dark"] .sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.res-sub {
+  color: oklch(52% .01 240) !important;
+}
+/* ⛔ 2026-11-16：卡 C/D 的卡头（智能分析 / 系统）也抬到 52%
+   —— 否则同一列里 A/B 卡头 52%、C/D 卡头 38%，肉眼深浅不一；38% 本身也偏糊。 */
+[data-theme="dark"] .sidebar .nav-group-title {
+  color: oklch(52% .01 240) !important;
+}
+.sidebar .nav-item.mc-parent .nav-label,
+.sidebar .nav-item.res-sub .nav-label {
+  /* ⛔ 2026-11-16：口径与「智能分析/系统」的 .nav-group-title 严格一致（10.5px / 1.05px / 24px）
+     —— 原来写成 10px / .12em / 22px，肉眼可见比下面两张卡的卡头「更散、更小」 */
+  font-size: 10.5px !important;
+  font-weight: 600 !important;
+  line-height: 24px !important;
+  letter-spacing: 1.05px !important;
+  text-transform: uppercase;
+}
+/* 卡头不响应 hover（它已经不是可点的父级） */
+.sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.mc-parent:hover,
+.sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.res-sub:hover {
+  background-color: var(--surface-raised, #fff) !important;
+  color: var(--text-secondary) !important;
+}
+/* ── 分组标题 = 纯文字（2026-11-16）───────────────────────────────────────
+   用户：「监控中心和资源管理这两个词，和下面的智能分析一样，只有字，不需要点击和识别」。
+   ⇒ ① JS 已摘掉 href/onclick 与 active 跟随；这里再加一层 pointer-events 兜底
+        （Vue 重渲染若把 <a href> 恢复回来，也依然点不动、不会折叠/切页签）。
+     ② 只收窄到这两个卡头，21 个条目和其它页面不受影响。 */
+.sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.mc-parent,
+.sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.res-sub {
+  pointer-events: none !important;
+  cursor: default !important;
+  user-select: none;
+}
+
+/* ── 条目：左右边框拼成卡身（不画横线，相邻行无缝） ── */
+.sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.mc-sub,
+.sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.rc-sub {
+  background-color: var(--surface-raised, #fff);
+  border-left: 1px solid var(--border-subtle);
+  border-right: 1px solid var(--border-subtle);
+  border-radius: 0 !important;
+}
+/* 每张卡的最后一条：下圆角 + 下边框 + 一点点落地阴影 */
+/* ⛔ 特异性必须 ≥ 上面那条「条目圆角归零」，否则圆角被 !important 顶掉 */
+.sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.mc-sub:not(:has(+ .nav-item.mc-sub)),
+.sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.rc-sub:not(:has(+ .nav-item.rc-sub)) {
+  border-bottom: 1px solid var(--border-subtle);
+  border-radius: 0 0 14px 14px !important;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, .05);
+}
+[data-theme="dark"] .sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.mc-sub:not(:has(+ .nav-item.mc-sub)),
+[data-theme="dark"] .sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.rc-sub:not(:has(+ .nav-item.rc-sub)) {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .35);
+}
+/* 两张卡之间留 8px（卡 A 末条让位） */
+.sidebar .nav-item.mc-sub:not(:has(+ .nav-item.mc-sub)) { margin-bottom: 8px; }
+
+/* ── hover / 选中：必须重新写，压过上面已经改了底色的基础规则 ── */
+.sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.mc-sub:hover,
+.sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.rc-sub:hover {
+  background-color: color-mix(in oklch, var(--accent, #1B3F7A) 8%, var(--surface-raised, #fff));
+  color: var(--text-primary);
+}
+.sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.mc-sub.active,
+.sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.rc-sub.active {
+  background-color: var(--accent-subtle);
+  color: var(--accent);
+  box-shadow: inset 3px 0 0 0 var(--accent);
+}
+[data-theme="dark"] .sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.mc-sub.active,
+[data-theme="dark"] .sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.rc-sub.active {
+  color: oklch(78% .1 210);
+}
+.sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.mc-sub.active .nav-label,
+.sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.rc-sub.active .nav-label { font-weight: 600; }
+
+/* ── 数量徽标：卡 A 用 .res-sub::after（此时 nvc=8），卡 B 用 .nav-group::after ── */
+/* ⛔ 原生 `.nav-item{position:relative}` ⇒ 它的 ::after 会以自身为定位根。
+   卡 A 的徽标要从 .res-sub::after 画到「卡 A 卡头」那一行，必须把 res-sub
+   打回 static，让伪元素的定位根回到 .nav-group（position:relative）。 */
+.sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.res-sub {
+  position: static !important;
+  overflow: visible !important;
+}
+
+/* ⛔ counter-increment 是单值属性：CARDNAV 里的 (0,4,0) 规则只写了 nvc，
+   这里必须用更高特异性把 nvc + nvc2 一起写，否则 nvc2 永远是 0 */
+.sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.res-sub {
+  counter-reset: nvc2;
+}
+.sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.rc-sub {
+  counter-increment: nvc nvc2;
+}
+
+.sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.res-sub::after {
+  content: counter(nvc);
+  position: absolute;
+  top: 4px;
+  right: 9px;
+  min-width: 18px;
+  padding: 0 5px;
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+  color: var(--text-tertiary);
+  background-color: var(--surface-default, oklch(98% .005 240));
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+  pointer-events: none;
+}
+[data-theme="dark"] .sidebar .nav-group:has(> .nav-item.mc-parent) > .nav-item.res-sub::after,
+[data-theme="dark"] .sidebar .nav-group:has(> .nav-item.mc-parent)::after {
+  color: oklch(52% .01 240);
+}
+.sidebar .nav-group:has(> .nav-item.mc-parent)::after {
+  content: counter(nvc2);
+  top: 276px !important;
+}
+/* ══ /CARDNAV2-20261116 ══ */
+
+/* ══ MC-DASH2 · V1 监控总览页重设计 v2（结合 V3 设计语言）═════════════════
+ * 作用域：全部收窄到 #mcDash2，绝不外泄到其它页面。
+ * 色板：复用平台既有 token（--surface-raised / --text-primary / --accent / --border-subtle），
+ *       深色由平台 [data-theme="dark"] 驱动，本模块只补三个没有 token 的系列色。
+ * 布局：标题行(44) + KPI 条(86) + A 带(趋势8 / 事件流4跨3行 / 健康8 / SLA4+磁盘4) + B 带(仪表×3 + 分组分布)
+ *       原生 8 个模块一个不丢：stat-grid→KPI 条、SLA/磁盘/健康表原样保留、实时告警→事件流、
+ *       CPU/内存/磁盘 仪表 + 设备分组分布 下沉到 B 带。
+ * ══════════════════════════════════════════════════════════════════════ */
+#mcDash2{
+  font-family: var(--d2-sans);
+  --d2-card: var(--surface-raised, #fff);
+  --d2-ink: var(--text-primary, #101828);
+  --d2-ink2: var(--text-secondary, #475467);
+  --d2-ink3: color-mix(in oklch, var(--text-secondary, #475467) 72%, var(--text-tertiary, #98a2b3));
+  --d2-ink4: var(--text-tertiary, #98a2b3);
+  --d2-line: var(--border-subtle, #e4e7ec);
+  --d2-bg: var(--surface-root, #f5f7fa);
+  --d2-track: var(--surface-default, #f2f4f7);
+  --d2-acc: var(--accent, oklch(45% .1 210));
+  --d2-a2: oklch(52% .15 300);
+  --d2-a3: oklch(50% .13 160);
+  --d2-ok: var(--success, oklch(52% .16 148));
+  --d2-warn: var(--warning, oklch(58% .14 70));
+  --d2-bad: var(--danger, oklch(50% .17 25));
+  --d2-hl: rgba(255,255,255,0);
+  --d2-shadow: 0 1px 2px rgba(16,24,40,.05);
+  --d2-shadow2: 0 2px 10px rgba(16,24,40,.06);
+  --d2-hover: color-mix(in oklch, var(--d2-acc) 8%, transparent);
+  /* 字体与平台其它页面严格一致：正文用 shell 栈（Windows 命中 Segoe UI，与侧栏/设备管理等页同源），
+     数字用平台规范等宽栈（= 原生 .rc-stat-v 同款，Windows 命中 Consolas）。
+     ⛔ 原来写成 "Cascadia Mono" 优先，实测偏宽（147.66 vs 138.56）⇒ 与其它页面的数字对不上。 */
+  --d2-sans: Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;
+  --d2-mono: ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  --d2-r: 12px;
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  background: var(--d2-bg);
+  color: var(--d2-ink);
+  font-size: 14px;
+  -webkit-font-smoothing: antialiased;
+  padding: 12px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+[data-theme="dark"] #mcDash2{
+  /* ⛔ 平台暗色下 --accent 仍等于 --blue-700（深青），当曲线色/文字色会糊在深底上看不见
+     ⇒ 抬到 -400 阶（与平台自身 --success/--warning 的暗色处理一致） */
+  --d2-acc: oklch(76% .1 210);
+  --d2-a2: oklch(76% .12 300);
+  --d2-a3: oklch(74% .11 160);
+  --d2-ink3: oklch(68% .01 240);
+  --d2-ink4: oklch(60% .01 240);          /* --text-tertiary 暗色仅 38% L，压在卡面上读不清 */
+  --d2-hl: rgba(255,255,255,.028);
+  --d2-shadow: 0 1px 2px rgba(0,0,0,.35);
+  --d2-shadow2: 0 2px 10px rgba(0,0,0,.4);
+}
+#mcDash2 *{box-sizing:border-box;}
+
+/* ⛔ 接管：只隐藏 .main-area 下「非顶栏、非本模块」的子节点。
+ * 用 CSS 而不是内联 display 是刻意的 —— Vue 重渲染、路由切换都不会把规则冲掉，
+ * 也不用 MutationObserver 回写 inline（那会与 Vue 互搏、引发自循环抖动）。 */
+html[data-mcdash2] .main-area > *:not(.topbar):not(#mcDash2){display:none !important;}
+
+/* ── 标题行 ── */
+#mcDash2 .d2-top{flex:0 0 auto;display:flex;align-items:center;gap:9px;height:30px;min-height:30px}
+#mcDash2 .d2-top h1{margin:0;font-size:16px;font-weight:600;letter-spacing:-.01em}
+#mcDash2 .d2-top .sub{font-size:11.5px;color:var(--d2-ink4)}
+#mcDash2 .d2-top .sep{width:1px;height:16px;background:var(--d2-line)}
+#mcDash2 .d2-top .sp{flex:1}
+#mcDash2 .d2-btn{height:28px;min-width:28px;padding:0 10px;border-radius:8px;border:1px solid var(--d2-line);
+  background:var(--d2-card);color:var(--d2-ink2);font-size:12px;cursor:pointer;font-family:inherit;
+  display:inline-flex;align-items:center;gap:6px;transition:border-color .15s,color .15s}
+#mcDash2 .d2-btn:hover{border-color:var(--d2-acc);color:var(--d2-acc)}
+#mcDash2 .d2-btn svg{width:13px;height:13px;stroke:currentColor;fill:none;stroke-width:1.9;
+  stroke-linecap:round;stroke-linejoin:round}
+#mcDash2 .d2-live{display:inline-flex;align-items:center;gap:6px;font-size:11px;color:var(--d2-ink4);
+  font-variant-numeric:tabular-nums}
+#mcDash2 .d2-live i{width:6px;height:6px;border-radius:50%;background:var(--d2-ok);
+  box-shadow:0 0 0 3px color-mix(in oklch,var(--d2-ok) 18%,transparent)}
+#mcDash2 .d2-live.stale i{background:var(--d2-warn);box-shadow:0 0 0 3px color-mix(in oklch,var(--d2-warn) 18%,transparent)}
+#mcDash2 .d2-live.err i{background:var(--d2-bad);box-shadow:0 0 0 3px color-mix(in oklch,var(--d2-bad) 18%,transparent)}
+
+/* ── KPI 条 ── */
+#mcDash2 .d2-kpis{flex:0 0 auto;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px}
+/* 骨架 KPI 占位（与真实卡同高，避免数据到达时整页跳动） */
+#mcDash2 .kpi.ph{cursor:default;pointer-events:none;min-height:82px}
+#mcDash2 .kpi.ph>span{display:block;border-radius:4px;background:var(--d2-track)}
+#mcDash2 .kpi.ph .p-lb{width:52%;height:9px;margin-top:1px}
+#mcDash2 .kpi.ph .p-v{width:40%;height:21px;margin-top:9px;border-radius:5px}
+#mcDash2 .kpi.ph .p-s{width:76%;height:8px;margin-top:9px}
+@media (prefers-reduced-motion: no-preference){
+  #mcDash2 .kpi.ph>span{animation:d2shim 1.25s ease-in-out infinite}
+}
+@keyframes d2shim{0%,100%{opacity:1}50%{opacity:.45}}
+#mcDash2 .kpi{position:relative;overflow:hidden;padding:9px 12px 11px;
+  background:linear-gradient(180deg,var(--d2-hl),transparent 44%),var(--d2-card);
+  border:1px solid var(--d2-line);border-radius:var(--d2-r);box-shadow:var(--d2-shadow)}
+#mcDash2 .kpi .lb{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:500;color:var(--d2-ink3);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mcDash2 .kpi .lb .ic{width:16px;height:16px;flex:0 0 16px;border-radius:5px;display:grid;place-items:center}
+#mcDash2 .kpi .lb .ic svg{width:11px;height:11px;stroke:currentColor;fill:none;stroke-width:2;
+  stroke-linecap:round;stroke-linejoin:round}
+#mcDash2 .kpi .vv{display:flex;align-items:baseline;gap:3px;margin-top:3px}
+#mcDash2 .kpi .vv .n{font-family:var(--d2-mono);font-size:24px;font-weight:600;line-height:1.05;
+  letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#mcDash2 .kpi .vv .u{font-size:11.5px;font-weight:500;color:var(--d2-ink4)}
+#mcDash2 .kpi .sb{margin-top:2px;font-size:10.5px;color:var(--d2-ink4);white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums}
+#mcDash2 .kpi .bar{position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--d2-track)}
+#mcDash2 .kpi .bar i{display:block;height:100%;border-radius:0 2px 2px 0}
+
+/* ── 卡片通用 ── */
+#mcDash2 .card{min-height:0;min-width:0;display:flex;flex-direction:column;overflow:hidden;padding:0;
+  background:linear-gradient(180deg,var(--d2-hl),transparent 44%),var(--d2-card);
+  border:1px solid var(--d2-line);border-radius:var(--d2-r);box-shadow:var(--d2-shadow)}
+#mcDash2 .card>header{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:9px 13px 7px}
+#mcDash2 .card>header .eb{font-size:10.5px;font-weight:600;letter-spacing:.13em;text-transform:uppercase;
+  color:var(--d2-ink4);white-space:nowrap}
+#mcDash2 .card>header .meta{margin-left:auto;font-size:11px;color:var(--d2-ink4);
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+#mcDash2 .card .body{flex:1;min-height:0;padding:0 13px 11px;display:flex;flex-direction:column}
+
+/* ── A 带栅格 ──
+ * 行高是**写死**的，不让 fr 自由摊：健康表要 6+ 行、SLA/磁盘要 3+ 行才够读。
+ * min-height 620 会让 900px 高的屏出现 ~70px 滚动 —— 这是刻意的取舍：
+ * 原生页本身就 1658px 要滚动，这里宁可轻微滚动也不把表格压成 5 行。
+ * 1080p 屏上空间足够，band A 会自动长高、不出现滚动。 */
+#mcDash2 .d2-a{flex:1 1 auto;min-height:620px;display:grid;gap:10px;
+  grid-template-columns:repeat(12,minmax(0,1fr));
+  grid-template-rows:190px minmax(170px,1fr) 214px;
+  grid-template-areas:
+    "trend trend trend trend trend trend trend trend flow flow flow flow"
+    "health health health health health health health health flow flow flow flow"
+    "sla sla sla sla disk disk disk disk flow flow flow flow"}
+#mcDash2 #d2Trend{grid-area:trend}
+#mcDash2 #d2Flow{grid-area:flow}
+#mcDash2 #d2Health{grid-area:health}
+#mcDash2 #d2Sla{grid-area:sla}
+#mcDash2 #d2Disk{grid-area:disk}
+
+/* ── 趋势图 ── */
+#mcDash2 .legend{display:flex;gap:11px;margin-left:auto;align-items:center}
+#mcDash2 .legend .lg{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--d2-ink2);white-space:nowrap}
+#mcDash2 .legend .lg i{width:7px;height:7px;flex:0 0 7px;border-radius:2px}
+#mcDash2 .legend .lg b{font-family:var(--d2-mono);font-size:11.5px;font-weight:600;color:var(--d2-ink)}
+#mcDash2 .chart{position:relative;flex:1;min-height:0;margin-top:2px}
+#mcDash2 .chart .yl{position:absolute;left:0;top:0;bottom:15px;width:28px;display:flex;flex-direction:column;
+  justify-content:space-between;padding-right:6px;text-align:right;font-family:var(--d2-mono);
+  font-size:9.5px;color:var(--d2-ink4)}
+#mcDash2 .chart .plot{position:absolute;left:28px;right:2px;top:0;bottom:15px}
+#mcDash2 .chart svg{display:block;width:100%;height:100%;overflow:visible}
+#mcDash2 .chart .xl{position:absolute;left:28px;right:2px;bottom:0;height:13px;display:flex;
+  justify-content:space-between;font-family:var(--d2-mono);font-size:9.5px;color:var(--d2-ink4)}
+#mcDash2 .chart .area{opacity:.55;transition:opacity .2s}
+[data-theme="dark"] #mcDash2 .chart .area{opacity:.26}
+#mcDash2 .chart .cursor{position:absolute;top:0;bottom:15px;width:1px;background:var(--d2-line);
+  opacity:0;pointer-events:none;transition:opacity .12s}
+#mcDash2 .chart .tip{position:absolute;z-index:5;min-width:112px;padding:6px 8px;border-radius:8px;
+  background:var(--d2-card);border:1px solid var(--d2-line);box-shadow:var(--d2-shadow2);
+  font-size:11px;color:var(--d2-ink2);opacity:0;pointer-events:none;transition:opacity .12s;
+  transform:translate(-50%,-100%)}
+#mcDash2 .chart .tip .tm{font-family:var(--d2-mono);font-size:10.5px;color:var(--d2-ink4);margin-bottom:3px}
+#mcDash2 .chart .tip .r{display:flex;align-items:center;gap:6px;line-height:1.65}
+#mcDash2 .chart .tip .r i{width:6px;height:6px;flex:0 0 6px;border-radius:2px}
+#mcDash2 .chart .tip .r b{margin-left:auto;font-family:var(--d2-mono);font-weight:600;color:var(--d2-ink)}
+
+/* ── 事件流 ── */
+#mcDash2 .chips{display:flex;gap:5px;margin-left:auto}
+#mcDash2 .chip{height:22px;padding:0 8px;border-radius:6px;border:1px solid var(--d2-line);
+  background:var(--d2-card);color:var(--d2-ink3);font-size:11px;font-family:inherit;cursor:pointer;
+  transition:color .14s,border-color .14s,background .14s}
+#mcDash2 .chip:hover{color:var(--d2-ink);border-color:var(--d2-ink4)}
+#mcDash2 .chip.on{font-weight:600;color:var(--d2-acc);border-color:color-mix(in oklch,var(--d2-acc) 40%,transparent);
+  background:color-mix(in oklch,var(--d2-acc) 12%,transparent)}
+#mcDash2 .flow-list{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:1px;
+  margin:0 -13px;padding:2px 13px 14px;
+  -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 16px),transparent);
+  mask-image:linear-gradient(to bottom,#000 calc(100% - 16px),transparent)}
+#mcDash2 .flow-list::-webkit-scrollbar,
+#mcDash2 .d2-roll::-webkit-scrollbar{width:7px}
+#mcDash2 .flow-list::-webkit-scrollbar-thumb,
+#mcDash2 .d2-roll::-webkit-scrollbar-thumb{background:var(--d2-line);border-radius:4px}
+#mcDash2 .ev{display:grid;grid-template-columns:34px 1fr;gap:8px;padding:6px 7px;border-radius:8px;
+  border-left:2px solid transparent;transition:background .14s,border-color .14s}
+#mcDash2 .ev:hover{background:var(--d2-hover);border-left-color:var(--d2-acc)}
+#mcDash2 .ev .tm{font-family:var(--d2-mono);font-size:10.5px;color:var(--d2-ink4);padding-top:1px}
+#mcDash2 .ev .ms{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  font-size:12px;line-height:1.45;color:var(--d2-ink);word-break:break-word}
+#mcDash2 .ev .ft{display:flex;align-items:center;gap:6px;margin-top:2px;font-size:10.5px;color:var(--d2-ink4)}
+#mcDash2 .ev .ft .dv{font-family:var(--d2-mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mcDash2 .ev .ft .ty{margin-left:auto;font-family:var(--d2-mono);white-space:nowrap}
+#mcDash2 .tag{display:inline-flex;align-items:center;height:17px;padding:0 6px;border-radius:4px;
+  font-size:10px;font-weight:600;white-space:nowrap}
+#mcDash2 .t-bad{color:var(--d2-bad);background:color-mix(in oklch,var(--d2-bad) 14%,transparent)}
+#mcDash2 .t-wr{color:var(--d2-warn);background:color-mix(in oklch,var(--d2-warn) 16%,transparent)}
+#mcDash2 .t-ok{color:var(--d2-ok);background:color-mix(in oklch,var(--d2-ok) 14%,transparent)}
+#mcDash2 .t-mu{color:var(--d2-ink3);background:var(--d2-track)}
+#mcDash2 .t-ac{color:var(--d2-acc);background:color-mix(in oklch,var(--d2-acc) 12%,transparent)}
+#mcDash2 .empty{padding:14px 4px;font-size:11.5px;color:var(--d2-ink4)}
+
+/* ── 健康表 ── */
+#mcDash2 .tbl{flex:1;min-height:0;overflow:auto;margin:0 -13px;padding:0 13px 12px;
+  -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 13px),transparent);
+  mask-image:linear-gradient(to bottom,#000 calc(100% - 13px),transparent)}
+#mcDash2 .tbl::-webkit-scrollbar{width:7px}
+#mcDash2 .tbl::-webkit-scrollbar-thumb{background:var(--d2-line);border-radius:4px}
+#mcDash2 table{width:100%;border-collapse:collapse;font-size:12px}
+#mcDash2 thead th{position:sticky;top:0;z-index:2;background:var(--d2-card);text-align:left;
+  padding:4px 8px;border-bottom:1px solid var(--d2-line);white-space:nowrap;
+  font-size:10px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--d2-ink4)}
+#mcDash2 tbody td{padding:4px 8px;border-bottom:1px solid color-mix(in oklch,var(--d2-line) 55%,transparent);
+  color:var(--d2-ink2);white-space:nowrap}
+#mcDash2 tbody tr:hover td{background:var(--d2-hover)}
+#mcDash2 tbody tr:last-child td{border-bottom:0}
+#mcDash2 td .st{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:6px;vertical-align:middle}
+#mcDash2 td .nm{font-weight:500;color:var(--d2-ink)}
+#mcDash2 td .dt{font-size:10.5px;color:var(--d2-ink4);margin-left:6px}
+#mcDash2 td .mono{font-family:var(--d2-mono);font-variant-numeric:tabular-nums}
+#mcDash2 td .mtr{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+#mcDash2 td .mtr .tr{width:36px;height:4px;flex:0 0 36px;border-radius:99px;background:var(--d2-track);overflow:hidden}
+#mcDash2 td .mtr .tr i{display:block;height:100%;border-radius:99px}
+#mcDash2 td .mtr b{font-family:var(--d2-mono);font-size:11.5px;font-weight:600;min-width:36px;text-align:right}
+#mcDash2 .th-r,#mcDash2 td.r{text-align:right}
+
+/* ── SLA / 磁盘 ── */
+#mcDash2 .sla-top{display:flex;align-items:flex-end;gap:9px}
+#mcDash2 .sla-top .n{font-family:var(--d2-mono);font-size:30px;font-weight:600;line-height:1;
+  letter-spacing:-.035em;font-variant-numeric:tabular-nums}
+#mcDash2 .sla-top .lb{font-size:11px;color:var(--d2-ink4);padding-bottom:3px}
+#mcDash2 .sla-kv{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:8px 0 7px}
+#mcDash2 .sla-kv .kv{background:var(--d2-track);border-radius:8px;padding:4px 7px}
+#mcDash2 .sla-kv .kv .l{font-size:9.5px;color:var(--d2-ink4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#mcDash2 .sla-kv .kv .v{font-family:var(--d2-mono);font-size:13.5px;font-weight:600;margin-top:1px}
+#mcDash2 .d2-roll{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:5px;
+  margin:0 -4px;padding:0 4px 12px;
+  -webkit-mask-image:linear-gradient(to bottom,#000 calc(100% - 12px),transparent);
+  mask-image:linear-gradient(to bottom,#000 calc(100% - 12px),transparent)}
+#mcDash2 .sla-row{display:grid;grid-template-columns:1fr auto;gap:3px 8px;align-items:center;font-size:11.5px}
+#mcDash2 .sla-row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--d2-ink2)}
+#mcDash2 .sla-row .vv{font-family:var(--d2-mono);font-size:11px;font-weight:600}
+#mcDash2 .sla-row .tr{grid-column:1/-1;height:4px;border-radius:99px;background:var(--d2-track);overflow:hidden}
+#mcDash2 .sla-row .tr i{display:block;height:100%;border-radius:99px}
+#mcDash2 .dk-sum{display:flex;align-items:center;gap:6px;margin-bottom:7px;flex-wrap:wrap}
+#mcDash2 .dk-row{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;font-size:11.5px}
+#mcDash2 .dk-row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--d2-ink2)}
+#mcDash2 .dk-row .dd{font-family:var(--d2-mono);font-size:10.5px;color:var(--d2-ink4)}
+#mcDash2 .dk-row .vv{font-family:var(--d2-mono);font-size:11px;font-weight:600}
+#mcDash2 .dk-row .tr{grid-column:1/-1;height:4px;border-radius:99px;background:var(--d2-track);overflow:hidden}
+#mcDash2 .dk-row .tr i{display:block;height:100%;border-radius:99px}
+#mcDash2 .dk-note{font-size:10.5px;color:var(--d2-ink4);margin-left:auto}
+
+/* ── B 带：三个仪表 + 分组分布 ── */
+#mcDash2 .d2-b{flex:0 0 152px;display:grid;gap:10px;
+  grid-template-columns:repeat(12,minmax(0,1fr));height:152px;min-height:152px}
+#mcDash2 #d2G1{grid-column:span 3}
+#mcDash2 #d2G2{grid-column:span 3}
+#mcDash2 #d2G3{grid-column:span 3}
+#mcDash2 #d2Grp{grid-column:span 3}
+/* 水位卡：大数字 + 横条（比半环仪表更省高度、读数更直接；半环在 152px 卡里只剩一条弧渣） */
+#mcDash2 .gauge{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:6px}
+#mcDash2 .gauge .n{display:flex;align-items:baseline;gap:2px;font-family:var(--d2-mono);
+  font-size:26px;font-weight:600;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+#mcDash2 .gauge .n .u{font-family:inherit;font-size:11px;font-weight:500;color:var(--d2-ink4);
+  letter-spacing:0;margin-left:4px}
+#mcDash2 .gauge .wl{position:relative;height:7px;border-radius:99px;background:var(--d2-track);overflow:hidden}
+#mcDash2 .gauge .wl i{display:block;height:100%;border-radius:99px}
+#mcDash2 .gauge .wl .mk{position:absolute;top:-1px;bottom:-1px;width:1px;background:var(--d2-ink4);opacity:.45}
+#mcDash2 .gauge .side{display:flex;flex-direction:column;gap:2px;margin-top:1px}
+#mcDash2 .gauge .side .r{display:flex;align-items:center;gap:6px;font-size:10.5px;color:var(--d2-ink4);line-height:1.35}
+#mcDash2 .gauge .side .r b{margin-left:auto;font-family:var(--d2-mono);font-weight:600;color:var(--d2-ink2)}
+#mcDash2 .grp{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;overflow:auto;padding-bottom:8px}
+#mcDash2 .grp-row{display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:11px}
+#mcDash2 .grp-row .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--d2-ink2)}
+#mcDash2 .grp-row .vv{font-family:var(--d2-mono);font-size:10.5px;color:var(--d2-ink4)}
+#mcDash2 .grp-row .tr{grid-column:1/-1;display:flex;height:6px;border-radius:99px;overflow:hidden;
+  background:var(--d2-track)}
+#mcDash2 .grp-row .tr i{display:block;height:100%}
+
+@media (prefers-reduced-motion: reduce){#mcDash2 *{transition:none !important}}
